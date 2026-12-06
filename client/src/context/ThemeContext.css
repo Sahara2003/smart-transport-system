@@ -1,0 +1,23 @@
+/* Dark Mode Styles */
+.dark-mode {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+}
+
+.dark-mode .stat-card,
+.dark-mode .search-box,
+.dark-mode .route-card {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+.dark-mode .stat-label {
+  color: #94a3b8 !important;
+}
+
+.dark-mode .form-select,
+.dark-mode .form-input {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}

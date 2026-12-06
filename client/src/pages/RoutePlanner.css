@@ -1,0 +1,553 @@
+/* Route Planner Page with Sri Lanka Bus Background */
+.route-planner-page {
+  min-height: calc(100vh - 60px);
+  position: relative;
+  background: url('https://srilankamirror.com/wp-content/uploads/2025/05/Buses_1200x675px_22_05_25-1000x600.jpg') center/cover no-repeat;
+  background-attachment: fixed;
+  background-size: cover;
+  padding: 20px;
+}
+
+.route-planner-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 0;
+}
+
+.route-planner-container {
+  position: relative;
+  z-index: 1;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+/* ===== HEADER STYLES - NO UNDERLINE ===== */
+.route-planner-header {
+  text-align: center;
+  margin-bottom: 32px;
+  padding: 20px 0;
+}
+
+.route-planner-header h1 {
+  font-size: 48px;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0 0 8px 0;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  letter-spacing: 2px;
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 50%, #dbeafe 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.route-planner-header p {
+  font-size: 20px;
+  color: rgba(255, 255, 255, 0.9);
+  margin: 12px 0 0 0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  font-weight: 400;
+  letter-spacing: 0.5px;
+}
+
+/* ===== SEARCH BOX ===== */
+.search-box {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: 30px 28px;
+  border-radius: 24px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.2);
+  margin-bottom: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.3s ease;
+}
+
+.search-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 20px;
+}
+
+.search-grid .swap-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 10px;
+  font-size: 28px;
+  color: #1a8a3f;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: rgba(26, 138, 63, 0.08);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  margin-bottom: 2px;
+}
+
+.search-grid .swap-icon:hover {
+  background: rgba(26, 138, 63, 0.15);
+  transform: rotate(180deg);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-group label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-group label .label-icon {
+  font-size: 18px;
+}
+
+.form-group label .label-badge {
+  font-size: 10px;
+  background: #1a8a3f;
+  color: white;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+
+.form-select {
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid #e2e8f0;
+  border-radius: 12px;
+  font-size: 15px;
+  background: white;
+  color: #0f172a;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364758b' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+}
+
+.form-select:focus {
+  outline: none;
+  border-color: #1a8a3f;
+  box-shadow: 0 0 0 4px rgba(26, 138, 63, 0.12);
+}
+
+.search-btn {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, #1a8a3f, #0d6b2e);
+  color: white;
+  border: none;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.search-btn:hover:not(:disabled) {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 35px rgba(26, 138, 63, 0.4);
+}
+
+.search-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.selected-stops {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 14px 20px;
+  background: rgba(240, 249, 255, 0.8);
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #0f172a;
+  backdrop-filter: blur(8px);
+  border: 1px dashed rgba(26, 138, 63, 0.3);
+}
+
+.selected-stops .stop-from {
+  color: #1a8a3f;
+  font-weight: 600;
+}
+
+.selected-stops .stop-to {
+  color: #d97706;
+  font-weight: 600;
+}
+
+.selected-stops .arrow {
+  color: #1a8a3f;
+  font-size: 22px;
+}
+
+/* ===== ROUTE CARDS WITH COLOR BOXES ===== */
+.results-container {
+  margin-top: 24px;
+}
+
+.results-title {
+  color: white;
+  font-size: 20px;
+  margin: 0 0 16px 0;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+}
+
+.route-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  padding: 24px;
+  margin-bottom: 16px;
+  border-radius: 20px;
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.route-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 35px rgba(0,0,0,0.15);
+}
+
+.route-card.selected {
+  border-color: #1a8a3f;
+  box-shadow: 0 4px 25px rgba(26, 138, 63, 0.3);
+}
+
+.route-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.route-info h3 {
+  margin: 0 0 4px 0;
+  font-size: 20px;
+  color: #0f172a;
+}
+
+.route-info h3::before {
+  content: '🚌 ';
+}
+
+.route-info h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.route-fare {
+  background: linear-gradient(135deg, #1a8a3f, #0d6b2e);
+  color: white;
+  padding: 6px 20px;
+  border-radius: 20px;
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(26, 138, 63, 0.3);
+}
+
+/* ===== ROUTE STATS - COLOR BOXES ===== */
+.route-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 12px;
+  border-radius: 14px;
+  background: #f8fafc;
+  transition: all 0.3s ease;
+}
+
+.stat-item:nth-child(1) {
+  background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+  border: 1px solid #93c5fd;
+}
+
+.stat-item:nth-child(2) {
+  background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+  border: 1px solid #6ee7b7;
+}
+
+.stat-item:nth-child(3) {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  border: 1px solid #fcd34d;
+}
+
+.stat-item:hover {
+  transform: scale(1.02);
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #475569;
+  font-weight: 500;
+}
+
+.stat-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 4px;
+}
+
+.stat-item:nth-child(1) .stat-value {
+  color: #1d4ed8;
+}
+
+.stat-item:nth-child(2) .stat-value {
+  color: #065f46;
+}
+
+.stat-item:nth-child(3) .stat-value {
+  color: #92400e;
+}
+
+/* ===== ROUTE STOPS ===== */
+.route-stops {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.stops-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 12px;
+}
+
+.stops-label::before {
+  content: '🛤️ ';
+}
+
+.stops-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.stop-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+}
+
+.stop-item.from {
+  background: linear-gradient(135deg, #1a8a3f, #0d6b2e);
+  color: white;
+  border-color: #1a8a3f;
+}
+
+.stop-item.to {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: white;
+  border-color: #d97706;
+}
+
+.stop-item .stop-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.stop-item.from .stop-dot,
+.stop-item.to .stop-dot {
+  background: white;
+}
+
+/* ===== SELECT ROUTE BUTTON ===== */
+.select-route-btn {
+  width: 100%;
+  padding: 12px;
+  background: linear-gradient(135deg, #1a8a3f, #0d6b2e);
+  color: white;
+  border: none;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  margin-top: 8px;
+  box-shadow: 0 4px 15px rgba(26, 138, 63, 0.3);
+}
+
+.select-route-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(26, 138, 63, 0.4);
+}
+
+/* ===== NO RESULTS ===== */
+.no-results {
+  text-align: center;
+  padding: 40px 20px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+}
+
+.no-results-icon {
+  font-size: 48px;
+  margin-bottom: 12px;
+}
+
+.no-results h3 {
+  color: #0f172a;
+  margin: 0 0 8px 0;
+}
+
+.no-results p {
+  color: #64748b;
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+/* ===== STATS FOOTER ===== */
+.stats-footer {
+  margin-top: 30px;
+  padding: 16px 24px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.footer-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-icon {
+  font-size: 20px;
+}
+
+.footer-label {
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.footer-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  .search-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  
+  .search-grid .swap-icon {
+    margin: 0 auto;
+    transform: rotate(90deg);
+  }
+  
+  .search-grid .swap-icon:hover {
+    transform: rotate(270deg);
+  }
+  
+  .route-planner-header h1 {
+    font-size: 36px;
+  }
+  
+  .route-planner-header p {
+    font-size: 17px;
+  }
+  
+  .search-box {
+    padding: 20px 16px;
+  }
+  
+  .route-stats {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  
+  .stats-footer {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .route-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  
+  .route-card {
+    padding: 16px;
+  }
+  
+  .search-box {
+    padding: 16px 12px;
+  }
+  
+  .route-planner-header h1 {
+    font-size: 28px;
+  }
+  
+  .route-planner-header p {
+    font-size: 15px;
+  }
+  
+  .form-select {
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+  
+  .selected-stops {
+    font-size: 13px;
+    padding: 10px 14px;
+    flex-wrap: wrap;
+  }
+}

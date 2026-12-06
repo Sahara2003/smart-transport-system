@@ -1,0 +1,332 @@
+.boarding-management {
+  background: #1e293b;
+  border-radius: 12px;
+  padding: 20px;
+  border: 1px solid #334155;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.boarding-management h3 {
+  color: #f8fafc;
+  font-size: 18px;
+  margin: 0 0 20px 0;
+}
+
+/* Bus Status Card */
+.bus-status-card {
+  background: #0f172a;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.bus-status-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.bus-number {
+  font-size: 18px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.bus-status {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.bus-status.on-trip {
+  background: #22c55e;
+  color: white;
+}
+
+.bus-status.available {
+  background: #3b82f6;
+  color: white;
+}
+
+.bus-status.maintenance {
+  background: #f59e0b;
+  color: white;
+}
+
+.bus-status.offline {
+  background: #ef4444;
+  color: white;
+}
+
+.bus-status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.status-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.status-item .label {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.status-item .value {
+  font-size: 18px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+/* Occupancy Bar */
+.occupancy-bar-container {
+  margin: 12px 0;
+}
+
+.occupancy-bar {
+  width: 100%;
+  height: 8px;
+  background: #334155;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.occupancy-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+
+.occupancy-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+.bus-location {
+  font-size: 13px;
+  color: #94a3b8;
+  margin-top: 8px;
+}
+
+/* Message */
+.message {
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.message.success {
+  background: #0f172a;
+  color: #22c55e;
+  border: 1px solid #22c55e;
+}
+
+.message.error {
+  background: #7f1d1d;
+  color: #fca5a5;
+  border: 1px solid #991b1b;
+}
+
+.message.info {
+  background: #0f172a;
+  color: #3b82f6;
+  border: 1px solid #3b82f6;
+}
+
+/* Boarding Form */
+.boarding-form {
+  margin-bottom: 16px;
+}
+
+.form-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.form-input {
+  flex: 2;
+  padding: 10px 12px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 14px;
+}
+
+.form-input::placeholder {
+  color: #64748b;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.form-select {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.form-select:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.btn-board, .btn-exit {
+  flex: 1;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-board {
+  background: #22c55e;
+  color: white;
+}
+
+.btn-board:hover:not(:disabled) {
+  background: #16a34a;
+  transform: translateY(-2px);
+}
+
+.btn-exit {
+  background: #3b82f6;
+  color: white;
+}
+
+.btn-exit:hover:not(:disabled) {
+  background: #2563eb;
+  transform: translateY(-2px);
+}
+
+.btn-board:disabled, .btn-exit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Passengers List */
+.passengers-list {
+  margin-bottom: 16px;
+}
+
+.passengers-list h4 {
+  color: #f8fafc;
+  font-size: 14px;
+  margin: 0 0 12px 0;
+}
+
+.passengers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.passenger-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: #0f172a;
+  border-radius: 6px;
+}
+
+.passenger-name {
+  font-size: 13px;
+  color: #f8fafc;
+}
+
+.passenger-seat {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+/* Occupancy Details */
+.occupancy-details {
+  background: #0f172a;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.occupancy-details h4 {
+  color: #f8fafc;
+  font-size: 14px;
+  margin: 0 0 12px 0;
+}
+
+.details-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-label {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.detail-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .bus-status-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .form-row {
+    flex-direction: column;
+  }
+  
+  .form-actions {
+    flex-direction: column;
+  }
+  
+  .details-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .boarding-management {
+    padding: 12px;
+  }
+  
+  .passengers-grid {
+    grid-template-columns: 1fr;
+  }
+}

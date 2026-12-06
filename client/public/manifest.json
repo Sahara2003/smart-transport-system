@@ -1,0 +1,25 @@
+{
+  "short_name": "Bus Tracker SL",
+  "name": "Public Transport Tracking System - Sri Lanka",
+  "icons": [
+    {
+      "src": "logo192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "logo512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#1a8a3f",
+  "background_color": "#ffffff",
+  "orientation": "portrait",
+  "description": "Real-time bus tracking system for Sri Lanka",
+  "categories": ["transportation", "travel", "utility"]
+}
