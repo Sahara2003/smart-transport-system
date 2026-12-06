@@ -1,22 +1,26 @@
-# Smart Public Transport Tracking System
+# 🚌 Smart Public Transport Tracking System
 
-A web-based Smart Public Transport Tracking System designed to improve public transportation through real-time bus tracking, route management, estimated arrival times, online ticket booking, and passenger notifications.
+A full-stack web-based Smart Public Transport Tracking System designed to improve public transportation through real-time bus tracking, route management, estimated arrival times, and passenger services.
 
-## 🚀 Features
+The system connects passengers, drivers, and administrators through a centralized platform, providing a smarter, more convenient, and efficient public transportation experience.
 
-- User Registration and Login
-- Role-Based Access Control
-- Real-Time Bus Tracking
-- Interactive Map Integration
-- Live Bus Location Updates
-- Estimated Time of Arrival (ETA)
-- Bus and Route Management
-- Trip Management
-- Online Ticket Booking
-- Payment Integration
-- Passenger Notifications
-- Admin Dashboard
-- Analytics and Reports
+## 🚀 Key Features
+
+- **User Authentication** – User registration and login.
+- **Role-Based Access Control** – Different access levels for passengers, drivers, and administrators.
+- **Real-Time Bus Tracking** – Track bus locations through live updates.
+- **Interactive Maps** – Visualize bus locations and routes.
+- **Estimated Time of Arrival (ETA)** – Provide estimated bus arrival information.
+- **Bus Management** – Manage bus information and availability.
+- **Route Management** – Organize and manage public transportation routes.
+- **Trip Management** – Manage and monitor bus trips.
+- **Ticket Booking** – Passenger ticket booking functionality.
+- **Payment Workflow** – Support payment-related functionality.
+- **Notifications** – Keep passengers informed with updates.
+- **Admin Dashboard** – Centralized system administration and management.
+- **Analytics and Reports** – Support transportation monitoring and reporting.
+
+*Note: Feature availability and completion depend on the current implementation.*
 
 ## 🛠️ Technologies Used
 
@@ -27,11 +31,12 @@ A web-based Smart Public Transport Tracking System designed to improve public tr
 - CSS3
 - React Router
 - Leaflet
+- Axios
 
 ### Backend
 - Node.js
 - Express.js
-- REST APIs
+- RESTful APIs
 - Socket.IO
 - JWT Authentication
 
@@ -39,16 +44,27 @@ A web-based Smart Public Transport Tracking System designed to improve public tr
 - MongoDB
 - Mongoose
 
-### Other Tools
-- Git and GitHub
-- Stripe (payment integration)
+### Development Tools
+- Visual Studio Code
+- Git
+- GitHub
+- npm
+
+## 🏗️ System Architecture
+
+The application follows a client-server architecture.
+
+- **Frontend:** Provides the user interface and communicates with backend APIs.
+- **Backend:** Handles application logic, authentication, and real-time communication.
+- **Database:** Stores user, bus, route, trip, and other application data.
+- **Real-Time Communication:** Socket.IO supports live updates between connected clients and the server.
 
 ## 📁 Project Structure
 
 ```text
 smart-transport-system/
 │
-├── client/                 # React frontend
+├── client/
 │   ├── public/
 │   └── src/
 │       ├── components/
@@ -57,7 +73,7 @@ smart-transport-system/
 │       ├── services/
 │       └── utils/
 │
-├── server/                 # Node.js backend
+├── server/
 │   ├── middleware/
 │   ├── models/
 │   ├── routes/
@@ -69,12 +85,21 @@ smart-transport-system/
 └── README.md
 ```
 
+*The structure above represents the main project organization. Individual files and folders may vary.*
+
 ## ⚙️ Installation and Setup
+
+Follow these steps to run the project locally.
 
 ### 1. Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/Sahara2003/smart-transport-system.git
+```
+
+Navigate to the project directory:
+
+```bash
 cd smart-transport-system
 ```
 
@@ -85,9 +110,11 @@ cd server
 npm install
 ```
 
-### 3. Configure Backend Environment
+### 3. Configure Backend Environment Variables
 
-Create a `.env` file inside the `server` folder.
+Create a `.env` file inside the `server` directory.
+
+Example:
 
 ```env
 PORT=5001
@@ -95,9 +122,9 @@ MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_jwt_secret
 ```
 
-Add other environment variables required by your existing backend configuration.
+Add any other environment variables required by your backend configuration.
 
-### 4. Start the Backend
+### 4. Start the Backend Server
 
 ```bash
 npm start
@@ -105,44 +132,70 @@ npm start
 
 ### 5. Install Frontend Dependencies
 
-Open another terminal:
+Open a new terminal and navigate to the client directory:
 
 ```bash
 cd smart-transport-system/client
 npm install
 ```
 
-### 6. Start the Frontend
+### 6. Start the Frontend Application
 
 ```bash
 npm start
 ```
 
-The React application will normally run at:
+The React application will normally be available at:
 
 ```text
 http://localhost:3000
 ```
 
+*Make sure MongoDB and all required environment variables are configured before starting the application.*
+
 ## 🔐 Security
 
-- Environment variables are used for sensitive configuration.
-- Authentication uses JWT.
-- Passwords should be securely hashed.
-- Role-based authorization protects restricted operations.
+Security is an important part of the application.
 
-Never upload `.env` files, API keys, database credentials, or private secrets to GitHub.
+- JWT-based authentication.
+- Role-based authorization.
+- Secure password handling.
+- Environment variables for sensitive configuration.
+- Protected backend routes.
 
-## 🗺️ Main Objective
+**Important:** Never upload `.env` files, database credentials, API keys, or private secrets to GitHub.
 
-The main objective of this project is to provide a smarter and more convenient public transportation experience by connecting passengers, drivers, and administrators through a centralized digital platform.
+## 🔮 Future Improvements
+
+- Mobile application for passengers.
+- Improved bus arrival predictions.
+- Advanced transportation analytics.
+- Enhanced notification system.
+- Additional payment gateway support.
+- Improved user experience and accessibility.
+
+## 🎯 Project Objective
+
+The main objective of this project is to modernize public transportation by providing real-time tracking, efficient route management, and convenient passenger services.
+
+The system aims to improve communication between passengers, drivers, and administrators while making public transportation more accessible and efficient.
 
 ## 👩‍💻 Developer
 
 **MNF Sahara**
 
-GitHub: https://github.com/Sahara2003
+Full Stack Developer | IT Undergraduate
+
+GitHub: [@Sahara2003](https://github.com/Sahara2003)
+
+Project Repository: [Smart Public Transport Tracking System](https://github.com/Sahara2003/smart-transport-system)
 
 ## 📌 Project Status
 
-Under Development
+**Under Development**
+
+This project is continuously being developed and improved with additional features and functionality.
+
+## 📄 License
+
+This project is developed for educational and development purposes.
