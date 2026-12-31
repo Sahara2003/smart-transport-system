@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Elements,
   CardNumberElement,
@@ -12,11 +12,12 @@ import { CreditCard, Lock } from 'lucide-react';
 import API from '../services/api';
 
 const publishableKey =
-  process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY || '';
+  (process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY || '').trim();
 
 const isKeyConfigured =
   publishableKey.startsWith('pk_') &&
-  !publishableKey.includes('...');
+  publishableKey.length >= 24 &&
+  !/YOUR_|placeholder|your_|\.\.\.|</i.test(publishableKey);
 
 const stripePromise = isKeyConfigured
   ? loadStripe(publishableKey)
@@ -45,9 +46,20 @@ const CheckoutForm = ({ ticketId, amount, onSuccess, onCancel }) => {
 
   const [error, setError] = useState('');
   const [processing, setProcessing] = useState(false);
+  const submittingRef = useRef(false);
+
+  const reportPaymentFailure = (intentId, message) => {
+    if (!ticketId) return;
+    API.post('/bookings/payment-failed', {
+      ticketId,
+      paymentIntentId: intentId || undefined,
+      reason: message,
+    }).catch(() => {});
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     setError('');
 
     if (!stripe || !elements) {
@@ -62,7 +74,11 @@ const CheckoutForm = ({ ticketId, amount, onSuccess, onCancel }) => {
       return;
     }
 
+    submittingRef.current = true;
     setProcessing(true);
+
+    let activeIntentId = null;
+    let stripeSucceeded = false;
 
     try {
       const { data } = await API.post('/payments/create-intent', {
@@ -72,6 +88,8 @@ const CheckoutForm = ({ ticketId, amount, onSuccess, onCancel }) => {
       if (!data?.clientSecret) {
         throw new Error('Unable to initialize payment.');
       }
+
+      activeIntentId = data.paymentIntentId || null;
 
       const result = await stripe.confirmCardPayment(
         data.clientSecret,
@@ -83,14 +101,11 @@ const CheckoutForm = ({ ticketId, amount, onSuccess, onCancel }) => {
       );
 
       if (result.error) {
-        API.post('/bookings/payment-failed', {
-          ticketId,
-          reason: result.error.message,
-        }).catch(() => {});
         throw new Error(result.error.message || 'Payment failed.');
       }
 
       if (result.paymentIntent?.status === 'succeeded') {
+        stripeSucceeded = true;
         if (onSuccess) {
           await onSuccess(result.paymentIntent);
         }
@@ -105,10 +120,12 @@ const CheckoutForm = ({ ticketId, amount, onSuccess, onCancel }) => {
         err.message ||
         'Payment failed. Please try again.';
       setError(msg);
-      if (ticketId) {
-        API.post('/bookings/payment-failed', { ticketId, reason: msg }).catch(() => {});
+      // Report failure exactly once, only when Stripe payment itself did not succeed
+      if (!stripeSucceeded) {
+        reportPaymentFailure(activeIntentId, msg);
       }
     } finally {
+      submittingRef.current = false;
       setProcessing(false);
     }
   };

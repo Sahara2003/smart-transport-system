@@ -18,25 +18,36 @@ const Notification = () => {
   useEffect(() => {
     if (!socket) return;
 
-    const pushRealtime = (title, message, type = 'INFO') => {
-      setNotifications((prev) => [
-        {
-          _id: `rt_${Date.now()}`,
-          type,
-          title,
-          message,
-          read: false,
-          createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
+    const pushRealtime = (title, message, type = 'INFO', paymentStatus) => {
+      setNotifications((prev) => {
+        if (prev.some((n) => n.type === type && n.message === message)) {
+          return prev;
+        }
+        return [
+          {
+            _id: `rt_${Date.now()}`,
+            type,
+            title,
+            message,
+            data: paymentStatus ? { paymentStatus } : undefined,
+            read: false,
+            createdAt: new Date().toISOString(),
+          },
+          ...prev,
+        ];
+      });
     };
 
     const onPassengerNotif = (data) => {
+      const isFailure = data?.type === 'PAYMENT_FAILED';
       pushRealtime(
-        '🎫 Booking Update',
-        data.message || `Ticket ${data.ticketNumber || ''} confirmed`,
-        data.type || 'BOOKING_CONFIRMED'
+        data?.title || (isFailure ? '❌ Payment Failed' : '🎫 Booking Update'),
+        data?.message ||
+          (isFailure
+            ? `Payment failed for ticket ${data?.ticketNumber || ''}`
+            : `Ticket ${data?.ticketNumber || ''} confirmed`),
+        data?.type || 'BOOKING_CONFIRMED',
+        data?.paymentStatus
       );
       fetchNotifications();
     };
@@ -245,6 +256,11 @@ const Notification = () => {
                 >
                   {notification.message}
                 </p>
+                {notification.data?.paymentStatus && (
+                  <div style={{ marginTop: 6, fontSize: '11px', fontWeight: 600, color: notification.data.paymentStatus === 'failed' ? '#dc2626' : '#16a34a' }}>
+                    Payment status: {notification.data.paymentStatus.toUpperCase()}
+                  </div>
+                )}
               </div>
             ))
           )}

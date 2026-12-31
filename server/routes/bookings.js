@@ -275,11 +275,26 @@ router.post('/confirm-payment', auth, async (req, res) => {
       return res.status(403).json({ success: false, message: 'Access denied' });
     }
 
-    const paymentIntent = await StripeService.confirmPayment(paymentIntentId);
-    if (!paymentIntent || paymentIntent.status !== 'succeeded') {
+    const ok = await StripeService.confirmPayment(paymentIntentId);
+    if (!ok || ok.status !== 'succeeded') {
       return res.status(400).json({
         success: false,
-        message: `Payment not completed (status: ${paymentIntent?.status || 'unknown'})`,
+        message: `Payment not completed (status: ${ok?.status || 'unknown'})`,
+      });
+    }
+    const paymentIntent = ok;
+
+    // Idempotent guard: never emit duplicate notifications if already confirmed & paid
+    if (
+      ticket.paymentStatus === 'paid' &&
+      ticket.status === 'confirmed' &&
+      ticket.paymentId === paymentIntent.id
+    ) {
+      return res.json({
+        success: true,
+        duplicate: true,
+        message: 'Payment already verified and ticket confirmed',
+        ticket,
       });
     }
 
@@ -328,6 +343,10 @@ router.post('/confirm-payment', auth, async (req, res) => {
         busNumber: ticket.bus?.busNumber,
         busId: ticket.bus?._id?.toString(),
         routeName: ticket.route?.name,
+        bookingStatus: ticket.status,
+        paymentStatus: ticket.paymentStatus,
+        paymentIntentId: paymentIntent.id,
+        fare: ticket.fare,
         timestamp: new Date(),
       },
     }).catch(() => {});
@@ -341,6 +360,10 @@ router.post('/confirm-payment', auth, async (req, res) => {
         ticketNumber: ticket.ticketNumber,
         seatNumber: ticket.seatNumber,
         busNumber: ticket.bus?.busNumber,
+        bookingStatus: ticket.status,
+        paymentStatus: ticket.paymentStatus,
+        paymentIntentId: paymentIntent.id,
+        fare: ticket.fare,
         timestamp: new Date(),
       },
     }).catch(() => {});
@@ -415,33 +438,106 @@ router.post('/confirm-payment', auth, async (req, res) => {
   }
 });
 
-// POST /api/bookings/payment-failed (Log failed payment + notify passenger)
+// POST /api/bookings/payment-failed (Log failed payment + notify passenger once per failure)
 router.post('/payment-failed', auth, async (req, res) => {
   try {
-    const { ticketId, reason } = req.body;
+    const { ticketId, paymentIntentId, reason } = req.body;
     if (!ticketId) return res.status(400).json({ message: 'ticketId is required' });
 
-    const ticket = await Ticket.findById(ticketId);
+    const ticket = await Ticket.findById(ticketId)
+      .populate('bus', 'busNumber')
+      .populate('route', 'routeNumber name');
     if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
+
+    if (ticket.user.toString() !== req.user.id && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
+    // Never downgrade a paid ticket to failed
+    if (ticket.paymentStatus === 'paid' && ticket.status === 'confirmed') {
+      return res.status(400).json({
+        success: false,
+        message: 'Ticket has already been paid',
+      });
+    }
+
+    const cleanReason = String(reason || 'Payment failed').trim();
+
+    ticket.paymentStatus = 'failed';
+    if (ticket.status !== 'cancelled') {
+      ticket.status = 'pending';
+    }
+    await ticket.save();
 
     await Payment.findOneAndUpdate(
       { ticket: ticket._id },
-      { status: 'failed', metadata: { reason: reason || 'Payment failed' } }
+      {
+        status: 'failed',
+        ...(paymentIntentId ? { stripePaymentIntentId: paymentIntentId } : {}),
+        metadata: { reason: cleanReason },
+      }
     );
 
+    // Prevent duplicate PAYMENT_FAILED notifications for the same attempt / recent window
+    const recentCutoff = new Date(Date.now() - 60 * 1000);
+    const duplicateFilter = {
+      recipient: ticket.user,
+      type: 'PAYMENT_FAILED',
+      'data.ticketNumber': ticket.ticketNumber,
+      $or: [
+        ...(paymentIntentId ? [{ 'data.paymentIntentId': paymentIntentId }] : []),
+        {
+          'data.reason': cleanReason,
+          createdAt: { $gte: recentCutoff },
+        },
+      ],
+    };
+
+    const existingNotif = await Notification.findOne(duplicateFilter).lean();
+    if (existingNotif) {
+      return res.json({
+        success: true,
+        duplicate: true,
+        paymentStatus: ticket.paymentStatus,
+      });
+    }
+
+    const notifMessage = `Payment failed for ticket ${ticket.ticketNumber}: ${cleanReason}`;
     await Notification.create({
       recipient: ticket.user,
       type: 'PAYMENT_FAILED',
       title: '❌ Payment Failed',
-      message: `Payment failed for ticket ${ticket.ticketNumber}: ${reason || 'Card declined'}`,
+      message: notifMessage,
       data: {
         ticketNumber: ticket.ticketNumber,
         seatNumber: ticket.seatNumber,
+        busNumber: ticket.bus?.busNumber || 'N/A',
+        busId: ticket.bus?._id?.toString(),
+        paymentStatus: 'failed',
+        bookingStatus: ticket.status,
+        paymentIntentId: paymentIntentId || undefined,
+        reason: cleanReason,
         timestamp: new Date(),
       },
     }).catch(() => {});
 
-    res.json({ success: true });
+    const io = getIO();
+    if (io) {
+      io.to(`user_${ticket.user}`).emit('passenger_notification', {
+        type: 'PAYMENT_FAILED',
+        title: '❌ Payment Failed',
+        message: notifMessage,
+        ticketNumber: ticket.ticketNumber,
+        paymentStatus: 'failed',
+        bookingStatus: ticket.status,
+      });
+    }
+
+    res.json({
+      success: true,
+      duplicate: false,
+      paymentStatus: ticket.paymentStatus,
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

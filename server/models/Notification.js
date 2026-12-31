@@ -46,6 +46,8 @@ const NotificationSchema = new mongoose.Schema({
     travelDate: Date,
     bookingStatus: String,
     paymentStatus: String,
+    paymentIntentId: String,
+    reason: String,
     fare: Number,
     stopName: String,
     availableSeats: Number,

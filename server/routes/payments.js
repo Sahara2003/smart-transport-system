@@ -89,8 +89,19 @@ router.post('/webhook', async (req, res) => {
       const pi = event.data.object;
       await Payment.findOneAndUpdate(
         { stripePaymentIntentId: pi.id },
-        { status: 'failed' }
+        {
+          status: 'failed',
+          metadata: {
+            reason: pi.last_payment_error?.message || 'Payment failed',
+          },
+        }
       );
+      if (pi.metadata?.ticketId) {
+        await Ticket.findOneAndUpdate(
+          { _id: pi.metadata.ticketId, paymentStatus: { $ne: 'paid' } },
+          { paymentStatus: 'failed' }
+        );
+      }
     }
 
     res.json({ received: true });
