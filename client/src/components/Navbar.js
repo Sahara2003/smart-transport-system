@@ -73,13 +73,13 @@ const Navbar = () => {
         {/* Desktop User Info */}
         <div className="navbar-user">
           <LanguageSelector />
-          <div className="user-info">
+          <Link to="/profile" className="user-info" style={{ textDecoration: 'none', color: 'inherit' }}>
             <span className="user-avatar">
               {user.name?.charAt(0).toUpperCase() || 'U'}
             </span>
             <span className="user-name">{user.name}</span>
             <span className="user-role">{user.role}</span>
-          </div>
+          </Link>
           <Notification />
           <button className="logout-btn" onClick={logout}>
             Logout
@@ -136,6 +136,7 @@ const Navbar = () => {
           <Link to="/planner" onClick={closeDrawer}>🛣️ Route Planner</Link>
           <Link to="/analytics" onClick={closeDrawer}>📈 Analytics</Link>
           <Link to="/booking" onClick={closeDrawer}>🎫 Book Seat</Link>
+          <Link to="/profile" onClick={closeDrawer}>👤 Profile</Link>
           <Link to="/faq" onClick={closeDrawer}>❓ FAQ</Link>
           <Link to="/contact" onClick={closeDrawer}>📞 Contact</Link>
           {user.role === 'admin' && (

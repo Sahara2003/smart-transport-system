@@ -212,6 +212,13 @@ async function seedSriLankaData() {
     // Create default users if missing
     const seedUsers = [
       {
+        name: 'Admin',
+        email: 'admin@test.com',
+        password: 'admin123',
+        role: 'admin',
+        phone: '0710000000',
+      },
+      {
         name: 'System Admin',
         email: 'admin@transport.com',
         password: 'admin123',

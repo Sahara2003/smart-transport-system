@@ -31,7 +31,7 @@ const Header = ({ onMenuClick, isSidebarOpen }) => {
 
   const handleLogout = () => {
     logout();
-    navigate('/login');
+    navigate('/admin-login');
   };
 
   const toggleTheme = () => {
@@ -190,23 +190,23 @@ const Header = ({ onMenuClick, isSidebarOpen }) => {
                   <div className="border-t border-gray-100 p-2">
                     <button
                       onClick={() => {
-                        navigate('/admin/settings');
+                        navigate('/admin/profile');
                         setShowProfileMenu(false);
                       }}
                       className="flex items-center gap-3 w-full px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors"
                     >
                       <Settings className="w-4 h-4 text-gray-500" />
-                      <span className="text-sm text-gray-700">Settings</span>
+                      <span className="text-sm text-gray-700">Admin Profile</span>
                     </button>
                     <button
                       onClick={() => {
-                        navigate('/help');
+                        navigate('/faq');
                         setShowProfileMenu(false);
                       }}
                       className="flex items-center gap-3 w-full px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors"
                     >
                       <HelpCircle className="w-4 h-4 text-gray-500" />
-                      <span className="text-sm text-gray-700">Help & Support</span>
+                      <span className="text-sm text-gray-700">Help & FAQ</span>
                     </button>
                     <button
                       onClick={handleLogout}

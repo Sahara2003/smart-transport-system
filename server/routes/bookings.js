@@ -6,6 +6,7 @@ const Seat = require('../models/Seat');
 const Ticket = require('../models/Ticket');
 const Payment = require('../models/Payment');
 const User = require('../models/User');
+const Notification = require('../models/Notification');
 const auth = require('../middleware/auth');
 const StripeService = require('../services/stripeService');
 const NotificationService = require('../services/notificationService');
@@ -260,7 +261,7 @@ router.post('/confirm-payment', auth, async (req, res) => {
     }
 
     const ticket = await Ticket.findById(ticketId)
-      .populate('bus', 'busNumber plateNumber')
+      .populate('bus', 'busNumber plateNumber conductor')
       .populate('route', 'routeNumber name')
       .populate('fromStop', 'name')
       .populate('toStop', 'name');
@@ -314,7 +315,56 @@ router.post('/confirm-payment', auth, async (req, res) => {
       { upsert: true, new: true }
     );
 
+    // Create persistent notifications for passenger
+    await Notification.create({
+      recipient: ticket.user,
+      type: 'BOOKING_CONFIRMED',
+      title: '🎫 Booking Confirmed',
+      message: `Ticket ${ticket.ticketNumber} confirmed for seat ${ticket.seatNumber} on bus ${ticket.bus?.busNumber || 'N/A'}`,
+      data: {
+        ticketNumber: ticket.ticketNumber,
+        seatNumber: ticket.seatNumber,
+        passengerName: ticket.passengerName,
+        busNumber: ticket.bus?.busNumber,
+        busId: ticket.bus?._id?.toString(),
+        routeName: ticket.route?.name,
+        timestamp: new Date(),
+      },
+    }).catch(() => {});
+
+    await Notification.create({
+      recipient: ticket.user,
+      type: 'PAYMENT_CONFIRMED',
+      title: '💳 Payment Confirmed',
+      message: `Payment of Rs. ${ticket.fare} succeeded for ticket ${ticket.ticketNumber}`,
+      data: {
+        ticketNumber: ticket.ticketNumber,
+        seatNumber: ticket.seatNumber,
+        busNumber: ticket.bus?.busNumber,
+        timestamp: new Date(),
+      },
+    }).catch(() => {});
+
     const io = getIO();
+    const bookingPayload = {
+      ticketNumber: ticket.ticketNumber,
+      seatNumber: ticket.seatNumber,
+      passengerName: ticket.passengerName,
+      busNumber: ticket.bus?.busNumber || 'N/A',
+      busId: ticket.bus?._id?.toString(),
+      routeNumber: ticket.route?.routeNumber || '',
+      routeName: ticket.route
+        ? `${ticket.route.routeNumber ? `${ticket.route.routeNumber} - ` : ''}${ticket.route.name || ''}`.trim()
+        : 'N/A',
+      fromStop: ticket.fromStop?.name || '',
+      toStop: ticket.toStop?.name || '',
+      travelDate: ticket.travelDate,
+      bookingStatus: ticket.status,
+      paymentStatus: ticket.paymentStatus || 'paid',
+      fare: ticket.fare,
+      timestamp: new Date(),
+    };
+
     if (io) {
       io.to(`user_${ticket.user}`).emit('passenger_notification', {
         type: 'BOOKING_CONFIRMED',
@@ -327,19 +377,30 @@ router.post('/confirm-payment', auth, async (req, res) => {
         status: ticket.status,
         qrCode: ticket.qrCode,
       });
+    }
 
-      const conductors = await User.find({ role: 'conductor' });
-      for (const conductor of conductors) {
-        await NotificationService.sendConductorNotification(io, conductor, {
-          ticketNumber: ticket.ticketNumber,
-          seatNumber: ticket.seatNumber,
-          passengerName: ticket.passengerName,
-          busNumber: ticket.bus?.busNumber || 'N/A',
-          busId: ticket.bus?._id?.toString(),
-          routeName: ticket.route?.name || 'N/A',
-          timestamp: new Date(),
-        });
-      }
+    // Notify conductor assigned to this bus (or all conductors if bus has none assigned)
+    const targetFilter = { role: 'conductor' };
+    const matchedConductors = ticket.bus?._id
+      ? await User.find({
+          role: 'conductor',
+          $or: [
+            ...(ticket.bus.conductor ? [{ _id: ticket.bus.conductor }] : []),
+            { assignedBus: ticket.bus._id },
+          ],
+        })
+      : [];
+    const conductors =
+      matchedConductors.length > 0
+        ? matchedConductors
+        : await User.find(targetFilter);
+
+    for (const conductor of conductors) {
+      await NotificationService.sendConductorNotification(
+        io,
+        conductor,
+        bookingPayload
+      );
     }
 
     res.json({
@@ -351,6 +412,38 @@ router.post('/confirm-payment', auth, async (req, res) => {
     console.error('Confirm payment error:', error);
     const status = error.message.includes('not configured') ? 503 : 500;
     res.status(status).json({ success: false, message: error.message });
+  }
+});
+
+// POST /api/bookings/payment-failed (Log failed payment + notify passenger)
+router.post('/payment-failed', auth, async (req, res) => {
+  try {
+    const { ticketId, reason } = req.body;
+    if (!ticketId) return res.status(400).json({ message: 'ticketId is required' });
+
+    const ticket = await Ticket.findById(ticketId);
+    if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
+
+    await Payment.findOneAndUpdate(
+      { ticket: ticket._id },
+      { status: 'failed', metadata: { reason: reason || 'Payment failed' } }
+    );
+
+    await Notification.create({
+      recipient: ticket.user,
+      type: 'PAYMENT_FAILED',
+      title: '❌ Payment Failed',
+      message: `Payment failed for ticket ${ticket.ticketNumber}: ${reason || 'Card declined'}`,
+      data: {
+        ticketNumber: ticket.ticketNumber,
+        seatNumber: ticket.seatNumber,
+        timestamp: new Date(),
+      },
+    }).catch(() => {});
+
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
   }
 });
 

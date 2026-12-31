@@ -7,11 +7,26 @@ import toast from 'react-hot-toast';
 import './ConductorDashboard.css';
 
 const ConductorDashboard = () => {
-  const { user, logout, loading } = useAuth();
+  const { user, logout, loading, updateUser } = useAuth();
   const { socket, isConnected, sendLocation } = useSocket();
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState('dashboard');
   const [isTrackingGPS, setIsTrackingGPS] = useState(false);
   const [gpsCoords, setGpsCoords] = useState(null);
+  const [busTrips, setBusTrips] = useState([]);
+  const [busReservations, setBusReservations] = useState([]);
+  const [busReport, setBusReport] = useState(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
+  const [profileMsg, setProfileMsg] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMsg, setPasswordMsg] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [incidentDesc, setIncidentDesc] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showPanel, setShowPanel] = useState(false);
@@ -103,6 +118,8 @@ const ConductorDashboard = () => {
     }
     
     console.log('👨‍✈️ Conductor logged in:', user.name);
+    setProfileName(user.name || '');
+    setProfilePhone(user.phone || '');
     fetchNotifications();
     fetchAvailableBuses();
     fetchStops();
@@ -143,31 +160,62 @@ const ConductorDashboard = () => {
 
     socket.on('conductor_notification', (data) => {
       console.log('📢 Conductor notification:', data);
-      
+
       const newNotif = {
-        _id: 'temp_' + Date.now(),
+        _id: 'temp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         type: data.type || 'NEW_BOOKING',
         title: data.type === 'NEW_BOOKING' ? '🎫 New Booking' : '📢 Notification',
-        message: data.passengerName ? 
-          `${data.passengerName} booked seat ${data.seatNumber}` : 
-          'New notification',
+        message: data.passengerName
+          ? `${data.passengerName} booked seat ${data.seatNumber} on bus ${data.busNumber || 'N/A'}`
+          : 'New notification',
         data: data,
         read: false,
         createdAt: new Date().toISOString()
       };
-      
-      setNotifications(prev => [newNotif, ...prev]);
-      setUnreadCount(prev => prev + 1);
-      calculateStats([newNotif, ...notifications]);
-      
-      toast.success(`🎫 New Booking! ${data.passengerName} booked seat ${data.seatNumber}`, {
-        duration: 8000,
-        position: 'top-right'
+
+      setNotifications((prev) => {
+        if (
+          data.ticketNumber &&
+          prev.some(
+            (n) =>
+              n.data?.ticketNumber === data.ticketNumber &&
+              n.type === (data.type || 'NEW_BOOKING')
+          )
+        ) {
+          return prev;
+        }
+        const updated = [newNotif, ...prev];
+        calculateStats(updated);
+        return updated;
       });
-      
+      setUnreadCount((prev) => prev + 1);
+
+      const formattedDate = data.travelDate
+        ? new Date(data.travelDate).toLocaleString()
+        : new Date().toLocaleString();
+      const routeLabel = data.routeName || data.routeNumber || 'Assigned Route';
+      const statusLabel = `${data.bookingStatus || 'confirmed'} / ${data.paymentStatus || 'paid'}`;
+
+      toast.success(
+        `🎫 ${data.passengerName || 'Passenger'} • Bus ${data.busNumber || 'N/A'} (${routeLabel}) • Seat ${data.seatNumber} • ${formattedDate} • Status: ${statusLabel}`,
+        {
+          duration: 9000,
+          position: 'top-right'
+        }
+      );
+
+      if (selectedBus?._id && (!data.busId || String(data.busId) === String(selectedBus._id))) {
+        fetchBusOccupancy(selectedBus._id);
+        fetchBusTripsAndReservations(selectedBus._id);
+        fetchBusReport(selectedBus._id);
+      }
+      setTimeout(() => {
+        fetchNotifications();
+      }, 600);
+
       if ('Notification' in window && Notification.permission === 'granted') {
         new Notification('🚌 New Bus Booking!', {
-          body: `${data.passengerName} booked seat ${data.seatNumber} on bus ${data.busNumber}`,
+          body: `${data.passengerName} booked seat ${data.seatNumber} on bus ${data.busNumber} (${routeLabel})`,
           icon: '/logo192.png'
         });
       }
@@ -202,13 +250,46 @@ const ConductorDashboard = () => {
   const fetchAvailableBuses = async () => {
     try {
       const response = await API.get('/buses');
-      setAvailableBuses(response.data);
-      if (response.data.length > 0) {
-        setSelectedBus(response.data[0]);
-        fetchBusOccupancy(response.data[0]._id);
+      const list = Array.isArray(response.data) ? response.data : [];
+      setAvailableBuses(list);
+      if (list.length > 0) {
+        const assignedId = user?.assignedBus?._id || user?.assignedBus;
+        const initialBus =
+          list.find((b) => String(b._id) === String(assignedId)) || list[0];
+        setSelectedBus(initialBus);
+        fetchBusOccupancy(initialBus._id);
+        fetchBusTripsAndReservations(initialBus._id);
+        fetchBusReport(initialBus._id);
       }
     } catch (error) {
       console.error('Error fetching buses:', error);
+    }
+  };
+
+  const fetchBusReport = async (busId) => {
+    if (!busId) return;
+    setReportLoading(true);
+    try {
+      const response = await API.get(`/boarding/bus-report/${busId}`);
+      setBusReport(response.data);
+    } catch (error) {
+      console.error('Error fetching bus report:', error);
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
+  const fetchBusTripsAndReservations = async (busId) => {
+    if (!busId) return;
+    try {
+      const [tripsRes, ticketsRes] = await Promise.all([
+        API.get(`/trips?bus=${busId}`),
+        API.get(`/tickets?busId=${busId}`),
+      ]);
+      setBusTrips(Array.isArray(tripsRes.data) ? tripsRes.data : []);
+      setBusReservations(Array.isArray(ticketsRes.data) ? ticketsRes.data : []);
+    } catch (error) {
+      console.error('Error loading trips/reservations:', error);
     }
   };
 
@@ -287,6 +368,106 @@ const ConductorDashboard = () => {
     setSelectedBus(bus);
     if (busId) {
       fetchBusOccupancy(busId);
+      fetchBusTripsAndReservations(busId);
+      fetchBusReport(busId);
+    }
+  };
+
+  const handleTripStatusUpdate = async (tripId, status, delayMinutes = 0) => {
+    try {
+      await API.put(`/trips/${tripId}/status`, { status, delayMinutes });
+      toast.success(`Trip updated to ${status}`);
+      if (selectedBus?._id) fetchBusTripsAndReservations(selectedBus._id);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update trip');
+    }
+  };
+
+  const handleStartNewTrip = async () => {
+    if (!selectedBus?._id || !selectedBus?.route?._id) {
+      toast.error('Selected bus must have an assigned route');
+      return;
+    }
+    try {
+      await API.post('/trips', {
+        bus: selectedBus._id,
+        route: selectedBus.route._id,
+        conductor: user?.id,
+        status: 'in-progress',
+      });
+      toast.success('Trip started!');
+      fetchBusTripsAndReservations(selectedBus._id);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to start trip');
+    }
+  };
+
+  const handleLogIncident = async (tripId) => {
+    if (!incidentDesc.trim()) return;
+    try {
+      await API.post(`/trips/${tripId}/incident`, {
+        type: 'delay',
+        description: incidentDesc.trim(),
+      });
+      setIncidentDesc('');
+      toast.success('Incident logged');
+      if (selectedBus?._id) fetchBusTripsAndReservations(selectedBus._id);
+    } catch (error) {
+      toast.error('Failed to log incident');
+    }
+  };
+
+  const handleUpdateProfile = async (e) => {
+    e.preventDefault();
+    setProfileMsg('');
+    setProfileError('');
+    try {
+      const res = await API.put('/auth/profile', {
+        name: profileName.trim(),
+        phone: profilePhone.trim(),
+      });
+      if (res.data?.user && updateUser) updateUser(res.data.user);
+      setProfileMsg('Profile and contact details updated successfully.');
+      toast.success('Profile updated');
+    } catch (error) {
+      const msg = error.response?.data?.message || 'Profile update failed';
+      setProfileError(msg);
+      toast.error(msg);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPasswordMsg('');
+    setPasswordError('');
+
+    if (!currentPassword || !newPassword) {
+      setPasswordError('Please fill in both current and new password.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordError('New password must be at least 6 characters.');
+      return;
+    }
+    if (confirmPassword && newPassword !== confirmPassword) {
+      setPasswordError('New password and confirmation do not match.');
+      return;
+    }
+
+    try {
+      const res = await API.put('/auth/password', {
+        currentPassword,
+        newPassword,
+      });
+      setPasswordMsg(res.data?.message || 'Password changed successfully.');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success('Password changed');
+    } catch (error) {
+      const msg = error.response?.data?.message || 'Failed to change password';
+      setPasswordError(msg);
+      toast.error(msg);
     }
   };
 
@@ -490,20 +671,41 @@ const ConductorDashboard = () => {
             </div>
           </div>
           <nav className="sidebar-nav">
-            <button className="nav-item active">
+            <button
+              className={`nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+              onClick={() => setActiveTab('dashboard')}
+            >
               <span className="nav-icon">📊</span> Dashboard
             </button>
             <button className="nav-item" onClick={() => setShowPanel(!showPanel)}>
               <span className="nav-icon">🔔</span> Notifications
               {unreadCount > 0 && <span className="nav-badge">{unreadCount}</span>}
             </button>
-            <button className="nav-item">
-              <span className="nav-icon">🚌</span> My Bus
+            <button
+              className={`nav-item ${activeTab === 'trips' ? 'active' : ''}`}
+              onClick={() => setActiveTab('trips')}
+            >
+              <span className="nav-icon">🚌</span> My Bus & Trips
             </button>
-            <button className="nav-item">
-              <span className="nav-icon">📋</span> Reports
+            <button
+              className={`nav-item ${activeTab === 'reservations' ? 'active' : ''}`}
+              onClick={() => setActiveTab('reservations')}
+            >
+              <span className="nav-icon">🎫</span> Reservations ({busReservations.length})
             </button>
-            <button className="nav-item">
+            <button
+              className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveTab('reports');
+                if (selectedBus?._id) fetchBusReport(selectedBus._id);
+              }}
+            >
+              <span className="nav-icon">📈</span> My Bus Report
+            </button>
+            <button
+              className={`nav-item ${activeTab === 'settings' || activeTab === 'profile' ? 'active' : ''}`}
+              onClick={() => setActiveTab('settings')}
+            >
               <span className="nav-icon">⚙️</span> Settings
             </button>
           </nav>
@@ -696,8 +898,389 @@ const ConductorDashboard = () => {
                   >
                     🚪 Exit Passenger
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => ticketNumber && fetchTicketDetails(ticketNumber)}
+                    disabled={!ticketNumber}
+                    className="refresh-btn"
+                  >
+                    🔍 Verify Ticket
+                  </button>
                 </div>
               </form>
+            </div>
+          )}
+
+          {/* Reservations & Bookings Panel */}
+          {(activeTab === 'reservations' || activeTab === 'dashboard') && selectedBus && (
+            <div className="passengers-list" style={{ marginTop: 16 }}>
+              <h4>🎫 Passenger Reservations & Bookings ({busReservations.length})</h4>
+              {busReservations.length === 0 ? (
+                <p style={{ color: '#94a3b8', fontSize: 13 }}>No bookings on this bus yet.</p>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ textAlign: 'left', borderBottom: '1px solid #334155', color: '#94a3b8' }}>
+                        <th style={{ padding: 8 }}>Ticket</th>
+                        <th style={{ padding: 8 }}>Passenger</th>
+                        <th style={{ padding: 8 }}>Seat</th>
+                        <th style={{ padding: 8 }}>Route Stops</th>
+                        <th style={{ padding: 8 }}>Status</th>
+                        <th style={{ padding: 8 }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {busReservations.slice(0, 20).map((t) => (
+                        <tr key={t._id} style={{ borderBottom: '1px solid #1e293b' }}>
+                          <td style={{ padding: 8, fontWeight: 600 }}>{t.ticketNumber}</td>
+                          <td style={{ padding: 8 }}>{t.passengerName || t.user?.name}</td>
+                          <td style={{ padding: 8 }}>💺 {t.seatNumber}</td>
+                          <td style={{ padding: 8 }}>{t.fromStop?.name || 'Start'} → {t.toStop?.name || 'End'}</td>
+                          <td style={{ padding: 8, textTransform: 'capitalize' }}>{t.status}</td>
+                          <td style={{ padding: 8, display: 'flex', gap: 6 }}>
+                            <button
+                              type="button"
+                              onClick={() => fetchTicketDetails(t.ticketNumber)}
+                              style={{ padding: '4px 8px', borderRadius: 4, border: 'none', background: '#3b82f6', color: '#fff', cursor: 'pointer' }}
+                            >
+                              Verify
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTicketNumber(t.ticketNumber)}
+                              style={{ padding: '4px 8px', borderRadius: 4, border: 'none', background: '#22c55e', color: '#fff', cursor: 'pointer' }}
+                            >
+                              Select
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* My Bus & Trip Management Panel */}
+          {(activeTab === 'trips' || activeTab === 'dashboard') && selectedBus && (
+            <div className="bus-status-card" style={{ marginTop: 16 }}>
+              <div className="bus-status-header">
+                <span className="bus-number">🛣️ Assigned Route & Trip Management</span>
+                <button type="button" className="refresh-btn" onClick={handleStartNewTrip}>
+                  ▶ Start New Trip
+                </button>
+              </div>
+              {selectedBus.route && (
+                <div style={{ marginBottom: 12, fontSize: 13 }}>
+                  <strong>{selectedBus.route.routeNumber} - {selectedBus.route.name}</strong>
+                  {selectedBus.route.stops?.length > 0 && (
+                    <div style={{ marginTop: 6, color: '#94a3b8' }}>
+                      Stops: {selectedBus.route.stops.map((s) => s.stop?.name || 'Stop').join(' → ')}
+                    </div>
+                  )}
+                </div>
+              )}
+              {busTrips.length === 0 ? (
+                <p style={{ color: '#94a3b8', fontSize: 13 }}>No trips logged for this bus yet.</p>
+              ) : (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {busTrips.slice(0, 5).map((trip) => (
+                    <div key={trip._id} style={{ padding: 12, borderRadius: 8, background: 'rgba(15,23,42,0.4)', border: '1px solid #334155' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                        <div>
+                          <strong>{trip.route?.routeNumber || 'Route'}</strong> • Status: <span style={{ textTransform: 'capitalize' }}>{trip.status}</span>
+                          {trip.delayMinutes > 0 && <span> (Delayed {trip.delayMinutes}m)</span>}
+                          <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                            Started: {new Date(trip.startTime).toLocaleString()}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button type="button" onClick={() => handleTripStatusUpdate(trip._id, 'in-progress')} style={{ padding: '4px 8px', borderRadius: 4, border: 'none', background: '#22c55e', color: '#fff', cursor: 'pointer' }}>In Progress</button>
+                          <button type="button" onClick={() => handleTripStatusUpdate(trip._id, 'delayed', 15)} style={{ padding: '4px 8px', borderRadius: 4, border: 'none', background: '#f59e0b', color: '#fff', cursor: 'pointer' }}>Delay +15m</button>
+                          <button type="button" onClick={() => handleTripStatusUpdate(trip._id, 'completed')} style={{ padding: '4px 8px', borderRadius: 4, border: 'none', background: '#3b82f6', color: '#fff', cursor: 'pointer' }}>Complete</button>
+                        </div>
+                      </div>
+                      <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
+                        <input
+                          type="text"
+                          placeholder="Report traffic or delay incident..."
+                          value={incidentDesc}
+                          onChange={(e) => setIncidentDesc(e.target.value)}
+                          style={{ flex: 1, padding: '6px 8px', borderRadius: 4, border: '1px solid #334155', background: '#0f172a', color: '#fff' }}
+                        />
+                        <button type="button" onClick={() => handleLogIncident(trip._id)} style={{ padding: '6px 10px', borderRadius: 4, border: 'none', background: '#64748b', color: '#fff', cursor: 'pointer' }}>Log Incident</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* My Bus Report Panel */}
+          {activeTab === 'reports' && (
+            <div className="bus-status-card" style={{ marginTop: 16 }}>
+              <div className="bus-status-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <span className="bus-number">📈 My Bus Report</span>
+                {selectedBus && (
+                  <button
+                    type="button"
+                    className="refresh-btn"
+                    onClick={() => fetchBusReport(selectedBus._id)}
+                    disabled={reportLoading}
+                  >
+                    {reportLoading ? '⏳ Loading...' : '🔄 Refresh Report'}
+                  </button>
+                )}
+              </div>
+
+              {!selectedBus ? (
+                <p style={{ color: '#94a3b8' }}>No assigned bus selected.</p>
+              ) : reportLoading && !busReport ? (
+                <p style={{ color: '#94a3b8' }}>Loading bus report...</p>
+              ) : (
+                <>
+                  <div className="stats-cards" style={{ marginBottom: 16 }}>
+                    <div className="stat-card">
+                      <div className="stat-icon">🚌</div>
+                      <div className="stat-info">
+                        <span className="stat-value">{busReport?.bus?.busNumber || selectedBus.busNumber}</span>
+                        <span className="stat-label">
+                          Plate: {busReport?.bus?.plateNumber || selectedBus.plateNumber || 'N/A'}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="stat-card">
+                      <div className="stat-icon">🛣️</div>
+                      <div className="stat-info">
+                        <span className="stat-value">{busReport?.route?.routeNumber || selectedBus.route?.routeNumber || 'N/A'}</span>
+                        <span className="stat-label">{busReport?.route?.name || selectedBus.route?.name || 'Route'}</span>
+                      </div>
+                    </div>
+                    <div className="stat-card">
+                      <div className="stat-icon">🔄</div>
+                      <div className="stat-info">
+                        <span className="stat-value">
+                          {busReport?.summary?.totalTrips ?? busTrips.length} ({busReport?.summary?.completedTrips ?? 0} done)
+                        </span>
+                        <span className="stat-label">Total / Completed Trips</span>
+                      </div>
+                    </div>
+                    <div className="stat-card">
+                      <div className="stat-icon">💺</div>
+                      <div className="stat-info">
+                        <span className="stat-value">{busReport?.summary?.totalBookedSeats ?? 0} / {busReport?.bus?.capacity || selectedBus.capacity || 45}</span>
+                        <span className="stat-label">Booked Seats ({busReport?.summary?.passengerCount ?? 0} passengers)</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Daily & Monthly Summary */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginBottom: 20 }}>
+                    <div style={{ padding: 14, borderRadius: 10, background: 'rgba(15,23,42,0.45)', border: '1px solid #334155' }}>
+                      <h4 style={{ margin: '0 0 10px' }}>📅 Daily Report Breakdown</h4>
+                      {(!busReport?.dailyReport || busReport.dailyReport.length === 0) ? (
+                        <p style={{ color: '#94a3b8', fontSize: 13 }}>No daily activity recorded yet.</p>
+                      ) : (
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                          <thead>
+                            <tr style={{ textAlign: 'left', color: '#94a3b8', borderBottom: '1px solid #334155' }}>
+                              <th style={{ padding: 6 }}>Date</th>
+                              <th style={{ padding: 6 }}>Trips</th>
+                              <th style={{ padding: 6 }}>Bookings</th>
+                              <th style={{ padding: 6 }}>Passengers</th>
+                              <th style={{ padding: 6 }}>Revenue</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {busReport.dailyReport.map((row) => (
+                              <tr key={row.period} style={{ borderBottom: '1px solid #1e293b' }}>
+                                <td style={{ padding: 6 }}>{row.period}</td>
+                                <td style={{ padding: 6 }}>{row.trips} ({row.completedTrips} done)</td>
+                                <td style={{ padding: 6 }}>{row.bookings}</td>
+                                <td style={{ padding: 6 }}>{row.passengers}</td>
+                                <td style={{ padding: 6 }}>Rs. {Number(row.revenue || 0).toLocaleString()}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+
+                    <div style={{ padding: 14, borderRadius: 10, background: 'rgba(15,23,42,0.45)', border: '1px solid #334155' }}>
+                      <h4 style={{ margin: '0 0 10px' }}>🗓️ Monthly Report Breakdown</h4>
+                      {(!busReport?.monthlyReport || busReport.monthlyReport.length === 0) ? (
+                        <p style={{ color: '#94a3b8', fontSize: 13 }}>No monthly activity recorded yet.</p>
+                      ) : (
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                          <thead>
+                            <tr style={{ textAlign: 'left', color: '#94a3b8', borderBottom: '1px solid #334155' }}>
+                              <th style={{ padding: 6 }}>Month</th>
+                              <th style={{ padding: 6 }}>Trips</th>
+                              <th style={{ padding: 6 }}>Bookings</th>
+                              <th style={{ padding: 6 }}>Passengers</th>
+                              <th style={{ padding: 6 }}>Revenue</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {busReport.monthlyReport.map((row) => (
+                              <tr key={row.period} style={{ borderBottom: '1px solid #1e293b' }}>
+                                <td style={{ padding: 6 }}>{row.period}</td>
+                                <td style={{ padding: 6 }}>{row.trips} ({row.completedTrips} done)</td>
+                                <td style={{ padding: 6 }}>{row.bookings}</td>
+                                <td style={{ padding: 6 }}>{row.passengers}</td>
+                                <td style={{ padding: 6 }}>Rs. {Number(row.revenue || 0).toLocaleString()}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Bus Bookings Detail Table */}
+                  <div>
+                    <h4 style={{ marginBottom: 10 }}>🎫 Booking Records ({busReport?.bookings?.length ?? 0})</h4>
+                    {(!busReport?.bookings || busReport.bookings.length === 0) ? (
+                      <p style={{ color: '#94a3b8', fontSize: 13 }}>No bookings recorded for this bus.</p>
+                    ) : (
+                      <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                          <thead>
+                            <tr style={{ textAlign: 'left', color: '#94a3b8', borderBottom: '1px solid #334155' }}>
+                              <th style={{ padding: 8 }}>Ticket #</th>
+                              <th style={{ padding: 8 }}>Passenger</th>
+                              <th style={{ padding: 8 }}>Seat</th>
+                              <th style={{ padding: 8 }}>Journey</th>
+                              <th style={{ padding: 8 }}>Travel Date</th>
+                              <th style={{ padding: 8 }}>Fare</th>
+                              <th style={{ padding: 8 }}>Booking / Payment</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {busReport.bookings.map((b) => (
+                              <tr key={b._id} style={{ borderBottom: '1px solid #1e293b' }}>
+                                <td style={{ padding: 8, fontWeight: 600 }}>{b.ticketNumber}</td>
+                                <td style={{ padding: 8 }}>{b.passengerName}</td>
+                                <td style={{ padding: 8 }}>💺 {b.seatNumber}</td>
+                                <td style={{ padding: 8 }}>{b.fromStop?.name || 'Start'} → {b.toStop?.name || 'End'}</td>
+                                <td style={{ padding: 8 }}>{b.travelDate ? new Date(b.travelDate).toLocaleString() : 'N/A'}</td>
+                                <td style={{ padding: 8 }}>Rs. {Number(b.fare || 0).toLocaleString()}</td>
+                                <td style={{ padding: 8, textTransform: 'capitalize' }}>
+                                  {b.status} / {b.paymentStatus || 'pending'}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Conductor Settings & Profile Panel */}
+          {(activeTab === 'settings' || activeTab === 'profile') && (
+            <div className="bus-status-card" style={{ marginTop: 16 }}>
+              <h3>⚙️ Conductor Settings & Profile</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 24, marginTop: 12 }}>
+                {/* Profile & Contact Details */}
+                <form onSubmit={handleUpdateProfile} style={{ display: 'grid', gap: 12 }}>
+                  <h4 style={{ margin: 0 }}>👨‍✈️ Personal & Contact Information</h4>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Full Name</label>
+                    <input
+                      type="text"
+                      value={profileName}
+                      onChange={(e) => setProfileName(e.target.value)}
+                      required
+                      className="form-input"
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Contact Phone</label>
+                    <input
+                      type="text"
+                      value={profilePhone}
+                      onChange={(e) => setProfilePhone(e.target.value)}
+                      placeholder="0771234567"
+                      className="form-input"
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Email Address</label>
+                    <input type="text" value={user?.email || ''} disabled className="form-input" />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Assigned Bus</label>
+                    <input
+                      type="text"
+                      value={selectedBus ? `${selectedBus.busNumber}${selectedBus.plateNumber ? ` (${selectedBus.plateNumber})` : ''}` : 'Not assigned'}
+                      disabled
+                      className="form-input"
+                    />
+                  </div>
+                  {profileMsg && (
+                    <p style={{ margin: 0, color: '#22c55e', fontSize: 13, fontWeight: 600 }}>✅ {profileMsg}</p>
+                  )}
+                  {profileError && (
+                    <p style={{ margin: 0, color: '#ef4444', fontSize: 13, fontWeight: 600 }}>❌ {profileError}</p>
+                  )}
+                  <button type="submit" className="btn-board" style={{ width: 'fit-content' }}>
+                    Save Settings
+                  </button>
+                </form>
+
+                {/* Password Management */}
+                <form onSubmit={handleChangePassword} style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+                  <h4 style={{ margin: 0 }}>🔒 Change Password</h4>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Current Password</label>
+                    <input
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      required
+                      className="form-input"
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>New Password</label>
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      minLength={6}
+                      required
+                      className="form-input"
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Confirm New Password</label>
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      minLength={6}
+                      required
+                      className="form-input"
+                    />
+                  </div>
+                  {passwordMsg && (
+                    <p style={{ margin: 0, color: '#22c55e', fontSize: 13, fontWeight: 600 }}>✅ {passwordMsg}</p>
+                  )}
+                  {passwordError && (
+                    <p style={{ margin: 0, color: '#ef4444', fontSize: 13, fontWeight: 600 }}>❌ {passwordError}</p>
+                  )}
+                  <button type="submit" className="btn-board" style={{ width: 'fit-content' }}>
+                    Update Password
+                  </button>
+                </form>
+              </div>
             </div>
           )}
 
@@ -881,9 +1464,20 @@ const ConductorDashboard = () => {
                         <div className="notif-title">{notif.type?.replace(/_/g, ' ')}</div>
                         <div className="notif-details">
                           <span>🎫 {notif.data?.ticketNumber || notif.ticketNumber}</span>
-                          <span>💺 {notif.data?.seatNumber || notif.seatNumber}</span>
+                          <span>💺 Seat {notif.data?.seatNumber || notif.seatNumber}</span>
                           <span>👤 {notif.data?.passengerName || notif.passengerName}</span>
                           <span>🚌 {notif.data?.busNumber || notif.busNumber}</span>
+                          {(notif.data?.routeName || notif.data?.routeNumber) && (
+                            <span>🛣️ {notif.data?.routeName || notif.data?.routeNumber}</span>
+                          )}
+                          {notif.data?.travelDate && (
+                            <span>📅 {new Date(notif.data.travelDate).toLocaleString()}</span>
+                          )}
+                          {(notif.data?.bookingStatus || notif.data?.paymentStatus) && (
+                            <span>
+                              💳 {notif.data?.bookingStatus || 'confirmed'} / {notif.data?.paymentStatus || 'paid'}
+                            </span>
+                          )}
                         </div>
                         <div className="notif-time">
                           {notif.createdAt ? new Date(notif.createdAt).toLocaleTimeString() : new Date().toLocaleTimeString()}
@@ -923,7 +1517,11 @@ const ConductorDashboard = () => {
                     </span>
                     <span className="feed-icon">{getStatusIcon(notif.type)}</span>
                     <span className="feed-text">
-                      <strong>{notif.data?.passengerName || notif.passengerName}</strong> booked seat <strong>{notif.data?.seatNumber || notif.seatNumber}</strong>
+                      <strong>{notif.data?.passengerName || notif.passengerName}</strong> booked seat{' '}
+                      <strong>{notif.data?.seatNumber || notif.seatNumber}</strong>
+                      {notif.data?.busNumber ? ` on bus ${notif.data.busNumber}` : ''}
+                      {notif.data?.routeName ? ` (${notif.data.routeName})` : ''}
+                      {notif.data?.paymentStatus ? ` [${notif.data.bookingStatus || 'confirmed'} / ${notif.data.paymentStatus}]` : ''}
                       <span className={`feed-status ${notif.read ? 'read' : 'unread'}`}>
                         {notif.read ? '✓ Read' : '● New'}
                       </span>

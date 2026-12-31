@@ -18,6 +18,12 @@ const userSchema = new mongoose.Schema(
       default: 'passenger',
     },
     phone: { type: String, default: '' },
+    status: {
+      type: String,
+      enum: ['active', 'inactive', 'suspended'],
+      default: 'active',
+    },
+    isGuest: { type: Boolean, default: false },
     socketId: { type: String, default: '' },
     assignedBus: { type: mongoose.Schema.Types.ObjectId, ref: 'Bus' },
   },

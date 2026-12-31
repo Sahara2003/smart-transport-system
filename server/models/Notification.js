@@ -8,7 +8,21 @@ const NotificationSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['NEW_BOOKING', 'PASSENGER_CHECKED_IN', 'PASSENGER_LEFT', 'DELAY', 'CANCELLATION', 'TEST'],
+    enum: [
+      'NEW_BOOKING',
+      'BOOKING_CONFIRMED',
+      'PAYMENT_CONFIRMED',
+      'PAYMENT_FAILED',
+      'PASSENGER_CHECKED_IN',
+      'PASSENGER_LEFT',
+      'BUS_ARRIVAL',
+      'TRIP_STARTED',
+      'DELAY',
+      'ROUTE_CHANGE',
+      'CANCELLATION',
+      'ADMIN_ALERT',
+      'TEST'
+    ],
     default: 'NEW_BOOKING'
   },
   title: {
@@ -25,7 +39,14 @@ const NotificationSchema = new mongoose.Schema({
     passengerName: String,
     busNumber: String,
     busId: String,
+    routeNumber: String,
     routeName: String,
+    fromStop: String,
+    toStop: String,
+    travelDate: Date,
+    bookingStatus: String,
+    paymentStatus: String,
+    fare: Number,
     stopName: String,
     availableSeats: Number,
     totalPassengers: Number,

@@ -38,7 +38,7 @@ const AdminDashboard = () => {
     if (loading) return;
     
     if (!user) {
-      navigate('/login');
+    navigate('/admin-login');
       return;
     }
     

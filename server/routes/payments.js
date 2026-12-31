@@ -141,4 +141,60 @@ router.get('/', auth, async (req, res) => {
   }
 });
 
+// POST /api/payments/:id/refund (Admin only)
+router.post('/:id/refund', auth, auth.authorize('admin'), async (req, res) => {
+  try {
+    const Seat = require('../models/Seat');
+    const Notification = require('../models/Notification');
+
+    const payment = await Payment.findById(req.params.id);
+    if (!payment) {
+      return res.status(404).json({ message: 'Payment record not found' });
+    }
+    if (payment.status === 'refunded') {
+      return res.status(400).json({ message: 'Payment is already refunded' });
+    }
+
+    if (payment.stripePaymentIntentId && process.env.STRIPE_SECRET_KEY?.startsWith('sk_')) {
+      const Stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+      await Stripe.refunds.create({
+        payment_intent: payment.stripePaymentIntentId,
+      });
+    }
+
+    payment.status = 'refunded';
+    await payment.save();
+
+    if (payment.ticket) {
+      const ticket = await Ticket.findByIdAndUpdate(
+        payment.ticket,
+        { status: 'cancelled', paymentStatus: 'refunded' },
+        { new: true }
+      );
+      if (ticket) {
+        await Seat.findOneAndUpdate(
+          { bus: ticket.bus, seatNumber: ticket.seatNumber },
+          { status: 'available', passenger: null, ticket: null, bookedAt: null }
+        );
+        await Notification.create({
+          recipient: ticket.user,
+          type: 'CANCELLATION',
+          title: '💸 Payment Refunded',
+          message: `Refund processed for ticket ${ticket.ticketNumber} (Rs. ${payment.amount})`,
+          data: {
+            ticketNumber: ticket.ticketNumber,
+            seatNumber: ticket.seatNumber,
+            timestamp: new Date(),
+          },
+        }).catch(() => {});
+      }
+    }
+
+    res.json({ success: true, payment });
+  } catch (error) {
+    console.error('Refund error:', error.message);
+    res.status(500).json({ message: error.message });
+  }
+});
+
 module.exports = router;

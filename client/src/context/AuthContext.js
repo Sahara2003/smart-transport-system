@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import API from '../services/api';
 
@@ -31,9 +32,10 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   }, []);
 
-  // Verify existing session token on mount
+  // Verify existing session
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
+
     if (!storedToken) {
       setLoading(false);
       return;
@@ -44,20 +46,53 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('user', JSON.stringify(data));
         setUser(data);
       })
-      .catch(() => {
-        logout();
+      .catch((err) => {
+        const status = err?.response?.status;
+        if (status === 401 || status === 403 || status === 404) {
+          logout();
+        }
       })
       .finally(() => setLoading(false));
   }, [logout]);
 
-  const register = async (payload) => {
-    const { data } = await API.post('/auth/register', payload);
+  // Passenger: join using name only
+  const joinAsPassenger = async (name) => {
+    const { data } = await API.post('/auth/guest', {
+      name: name.trim()
+    });
+
     persist(data.token, data.user);
     return data;
   };
 
+  // Existing email/password login (Conductor and other existing users)
   const login = async (email, password) => {
-    const { data } = await API.post('/auth/login', { email, password });
+    const { data } = await API.post('/auth/login', {
+      email,
+      password
+    });
+
+    persist(data.token, data.user);
+    return data;
+  };
+
+  // Admin-only login
+  const loginAsAdmin = async (email, password) => {
+    const { data } = await API.post('/auth/admin-login', {
+      email,
+      password
+    });
+
+    if (data.user?.role !== 'admin') {
+      throw new Error('This login is only for administrators.');
+    }
+
+    persist(data.token, data.user);
+    return data;
+  };
+
+  const register = async (payload) => {
+    const { data } = await API.post('/auth/register', payload);
     persist(data.token, data.user);
     return data;
   };
@@ -69,7 +104,17 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider
-      value={{ user, token, loading, register, login, logout, updateUser }}
+      value={{
+        user,
+        token,
+        loading,
+        register,
+        login,
+        loginAsAdmin,
+        joinAsPassenger,
+        logout,
+        updateUser
+      }}
     >
       {children}
     </AuthContext.Provider>

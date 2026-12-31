@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
@@ -12,6 +13,9 @@ const publicUser = (u) => ({
   email: u.email,
   role: u.role,
   phone: u.phone || '',
+  status: u.status || 'active',
+  isGuest: Boolean(u.isGuest),
+  assignedBus: u.assignedBus || null,
 });
 
 // Helper to sign token
@@ -67,6 +71,37 @@ router.post('/register', async (req, res) => {
   }
 });
 
+// POST /api/auth/guest (Guest passenger joining using name)
+router.post('/guest', async (req, res) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    const phone = req.body.phone ? String(req.body.phone).trim() : '';
+    if (!name) {
+      return res.status(400).json({ message: 'Guest name is required' });
+    }
+
+    const guestEmail = `guest-${crypto.randomUUID()}@guest.transitpro.local`;
+    const randomPassword = crypto.randomBytes(16).toString('hex');
+
+    const user = await User.create({
+      name,
+      email: guestEmail,
+      password: randomPassword,
+      role: 'passenger',
+      phone,
+      isGuest: true,
+    });
+
+    return res.status(201).json({
+      token: signToken(user),
+      user: publicUser(user),
+    });
+  } catch (err) {
+    console.error('GUEST LOGIN ERROR:', err);
+    return res.status(500).json({ message: err.message });
+  }
+});
+
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
@@ -78,9 +113,21 @@ router.post('/login', async (req, res) => {
         .json({ message: 'Email and password are required' });
     }
 
-    const user = await User.findOne({ email: String(email).trim().toLowerCase() });
+    const user = await User.findOne({
+      email: String(email).trim().toLowerCase(),
+    }).populate({
+      path: 'assignedBus',
+      populate: { path: 'route', select: 'routeNumber name' },
+    });
+
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    if (user.status === 'suspended') {
+      return res
+        .status(403)
+        .json({ message: 'Account is suspended. Contact administrator.' });
     }
 
     const ok = await user.comparePassword(String(password));
@@ -98,10 +145,56 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// POST /api/auth/admin-login
+router.post('/admin-login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res
+        .status(400)
+        .json({ message: 'Admin email and password are required' });
+    }
+
+    const user = await User.findOne({
+      email: String(email).trim().toLowerCase(),
+    });
+
+    if (!user || !(await user.comparePassword(String(password)))) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    if (user.status === 'suspended') {
+      return res
+        .status(403)
+        .json({ message: 'Account is suspended. Contact administrator.' });
+    }
+
+    if (user.role !== 'admin') {
+      return res
+        .status(403)
+        .json({ message: 'Administrator access only' });
+    }
+
+    return res.json({
+      token: signToken(user),
+      user: publicUser(user),
+    });
+  } catch (err) {
+    console.error('ADMIN LOGIN ERROR:', err);
+    return res.status(500).json({ message: err.message });
+  }
+});
+
 // GET /api/auth/me
 router.get('/me', auth, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select('-password');
+    const user = await User.findById(req.user.id)
+      .select('-password')
+      .populate({
+        path: 'assignedBus',
+        populate: { path: 'route', select: 'routeNumber name stops distance estimatedDuration fare' },
+      });
     if (!user) return res.status(404).json({ message: 'User not found' });
     return res.json(publicUser(user));
   } catch (err) {
@@ -113,7 +206,8 @@ router.get('/me', auth, async (req, res) => {
 router.put('/profile', auth, async (req, res) => {
   try {
     const name = String(req.body.name || '').trim();
-    const phone = req.body.phone !== undefined ? String(req.body.phone).trim() : undefined;
+    const phone =
+      req.body.phone !== undefined ? String(req.body.phone).trim() : undefined;
 
     if (!name) return res.status(400).json({ message: 'Name is required' });
 
@@ -124,7 +218,17 @@ router.put('/profile', auth, async (req, res) => {
     if (phone !== undefined) user.phone = phone;
     await user.save();
 
-    return res.json({ user: publicUser(user) });
+    const populatedUser = await User.findById(user._id)
+      .select('-password')
+      .populate({
+        path: 'assignedBus',
+        populate: {
+          path: 'route',
+          select: 'routeNumber name stops distance estimatedDuration fare',
+        },
+      });
+
+    return res.json({ user: publicUser(populatedUser || user) });
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }
@@ -137,7 +241,10 @@ router.put('/password', auth, async (req, res) => {
     const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    if (!currentPassword || !(await user.comparePassword(String(currentPassword)))) {
+    if (
+      !currentPassword ||
+      !(await user.comparePassword(String(currentPassword)))
+    ) {
       return res.status(400).json({ message: 'Current password is wrong' });
     }
     if (!newPassword || String(newPassword).length < 6) {

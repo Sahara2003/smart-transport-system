@@ -18,21 +18,55 @@ router.get('/my', auth, async (req, res) => {
   }
 });
 
-// Get all tickets (admin/conductor)
+// Get all tickets (admin/conductor) with optional busId / status filter
 router.get('/', auth, async (req, res) => {
   try {
     if (!['admin', 'conductor'].includes(req.user.role)) {
       return res.status(403).json({ message: 'Access denied' });
     }
-    const tickets = await Ticket.find()
+    const filter = {};
+    if (req.query.busId) filter.bus = req.query.busId;
+    if (req.query.status) filter.status = req.query.status;
+
+    const tickets = await Ticket.find(filter)
       .populate('user', 'name email phone')
       .populate('bus', 'busNumber plateNumber')
       .populate('route', 'routeNumber name')
       .populate('fromStop', 'name')
       .populate('toStop', 'name')
       .sort({ createdAt: -1 })
-      .limit(100);
+      .limit(200);
     res.json(tickets);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Update ticket status (admin/conductor)
+router.put('/:id/status', auth, async (req, res) => {
+  try {
+    if (!['admin', 'conductor'].includes(req.user.role)) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    const { status } = req.body;
+    const ticket = await Ticket.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    )
+      .populate('user', 'name email')
+      .populate('bus', 'busNumber')
+      .populate('route', 'routeNumber name');
+    if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
+
+    if (status === 'cancelled') {
+      await Seat.findOneAndUpdate(
+        { bus: ticket.bus?._id || ticket.bus, seatNumber: ticket.seatNumber },
+        { status: 'available', passenger: null, ticket: null, bookedAt: null }
+      );
+    }
+
+    res.json({ success: true, ticket });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

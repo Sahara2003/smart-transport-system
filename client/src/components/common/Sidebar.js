@@ -36,7 +36,7 @@ const Sidebar = ({ isOpen, mobileOpen, onToggle, onMobileClose }) => {
 
   const handleLogout = () => {
     logout();
-    navigate('/login');
+    navigate('/admin-login');
   };
 
   const toggleExpand = (path) => {
@@ -63,59 +63,51 @@ const Sidebar = ({ isOpen, mobileOpen, onToggle, onMobileClose }) => {
       path: '/admin/buses',
       icon: Bus,
       label: 'Bus Management',
-      subItems: [
-        { path: '/admin/buses', label: 'All Buses' },
-        { path: '/admin/buses/add', label: 'Add Bus' },
-        { path: '/admin/buses/routes', label: 'Routes' },
-        { path: '/admin/buses/schedule', label: 'Schedule' },
-      ]
+    },
+    {
+      path: '/admin/routes',
+      icon: MapPin,
+      label: 'Routes & Stops',
+    },
+    {
+      path: '/admin/trips',
+      icon: Clock,
+      label: 'Trips & Schedules',
+    },
+    {
+      path: '/admin/staff',
+      icon: Shield,
+      label: 'Drivers & Conductors',
     },
     {
       path: '/admin/passengers',
       icon: Users,
       label: 'Passengers',
-      subItems: [
-        { path: '/admin/passengers', label: 'All Passengers' },
-        { path: '/admin/passengers/analytics', label: 'Analytics' },
-        { path: '/admin/passengers/feedback', label: 'Feedback' },
-      ]
+    },
+    {
+      path: '/admin/bookings',
+      icon: BookOpen,
+      label: 'Bookings & Tickets',
     },
     {
       path: '/admin/monitoring',
       icon: LineChart,
       label: 'Monitoring',
-      subItems: [
-        { path: '/admin/monitoring', label: 'Live Tracking' },
-        { path: '/admin/monitoring/performance', label: 'Performance' },
-        { path: '/admin/monitoring/alerts', label: 'Alerts' },
-        { path: '/admin/monitoring/reports', label: 'Reports' },
-      ]
     },
     {
       path: '/admin/payments',
       icon: CreditCard,
       label: 'Payments',
-      subItems: [
-        { path: '/admin/payments', label: 'Transactions' },
-        { path: '/admin/payments/revenue', label: 'Revenue' },
-        { path: '/admin/payments/refunds', label: 'Refunds' },
-      ]
     },
     {
       path: '/admin/feedback',
       icon: MessageSquare,
       label: 'Feedback & Support',
-      subItems: [
-        { path: '/admin/feedback', label: 'All Feedback' },
-        { path: '/admin/feedback/pending', label: 'Pending Replies' },
-        { path: '/admin/feedback/resolved', label: 'Resolved' },
-      ]
     }
   ];
 
   const bottomItems = [
-    { path: '/admin/settings', icon: Settings, label: 'Settings' },
-    { path: '/admin/help', icon: HelpCircle, label: 'Help & Support' },
+    { path: '/admin/profile', icon: UserCircle, label: 'Admin Profile' },
   ];
 
   const getInitials = (name) => {

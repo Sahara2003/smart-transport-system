@@ -1,8 +1,9 @@
-// client/src/components/StripePayment.js
 import React, { useState } from 'react';
 import {
   Elements,
-  CardElement,
+  CardNumberElement,
+  CardExpiryElement,
+  CardCvcElement,
   useStripe,
   useElements,
 } from '@stripe/react-stripe-js';
@@ -10,51 +11,89 @@ import { loadStripe } from '@stripe/stripe-js';
 import { CreditCard, Lock } from 'lucide-react';
 import API from '../services/api';
 
-const publishableKey = process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY || '';
+const publishableKey =
+  process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY || '';
+
 const isKeyConfigured =
-  publishableKey.startsWith('pk_') && !publishableKey.includes('...');
-const stripePromise = isKeyConfigured ? loadStripe(publishableKey) : null;
+  publishableKey.startsWith('pk_') &&
+  !publishableKey.includes('...');
+
+const stripePromise = isKeyConfigured
+  ? loadStripe(publishableKey)
+  : null;
+
+const elementOptions = {
+  style: {
+    base: {
+      fontSize: '16px',
+      color: '#172033',
+      fontFamily: 'Arial, sans-serif',
+      iconColor: '#2563eb',
+      '::placeholder': {
+        color: '#94a3b8',
+      },
+    },
+    invalid: {
+      color: '#dc2626',
+    },
+  },
+};
 
 const CheckoutForm = ({ ticketId, amount, onSuccess, onCancel }) => {
   const stripe = useStripe();
   const elements = useElements();
-  const [error, setError] = useState(null);
+
+  const [error, setError] = useState('');
   const [processing, setProcessing] = useState(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setError(null);
-    setProcessing(true);
+    setError('');
 
     if (!stripe || !elements) {
-      setError('Stripe is not initialized');
-      setProcessing(false);
+      setError('Stripe is not ready. Please try again.');
       return;
     }
 
-    const cardElement = elements.getElement(CardElement);
-    if (!cardElement) {
-      setError('Card details are required');
-      setProcessing(false);
+    const cardNumber = elements.getElement(CardNumberElement);
+
+    if (!cardNumber) {
+      setError('Please enter your card details.');
       return;
     }
+
+    setProcessing(true);
 
     try {
-      const { data } = await API.post('/payments/create-intent', { ticketId });
-      if (!data?.clientSecret) {
-        throw new Error('Failed to initialize Stripe payment intent');
-      }
-
-      const result = await stripe.confirmCardPayment(data.clientSecret, {
-        payment_method: { card: cardElement },
+      const { data } = await API.post('/payments/create-intent', {
+        ticketId,
       });
 
+      if (!data?.clientSecret) {
+        throw new Error('Unable to initialize payment.');
+      }
+
+      const result = await stripe.confirmCardPayment(
+        data.clientSecret,
+        {
+          payment_method: {
+            card: cardNumber,
+          },
+        }
+      );
+
       if (result.error) {
-        throw new Error(result.error.message || 'Card payment failed');
+        API.post('/bookings/payment-failed', {
+          ticketId,
+          reason: result.error.message,
+        }).catch(() => {});
+        throw new Error(result.error.message || 'Payment failed.');
       }
 
       if (result.paymentIntent?.status === 'succeeded') {
-        if (onSuccess) await onSuccess(result.paymentIntent);
+        if (onSuccess) {
+          await onSuccess(result.paymentIntent);
+        }
       } else {
         throw new Error(
           `Payment status: ${result.paymentIntent?.status || 'incomplete'}`
@@ -62,59 +101,86 @@ const CheckoutForm = ({ ticketId, amount, onSuccess, onCancel }) => {
       }
     } catch (err) {
       const msg =
-        err.response?.data?.message || err.message || 'Payment failed';
+        err.response?.data?.message ||
+        err.message ||
+        'Payment failed. Please try again.';
       setError(msg);
+      if (ticketId) {
+        API.post('/bookings/payment-failed', { ticketId, reason: msg }).catch(() => {});
+      }
     } finally {
       setProcessing(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg bg-white">
-        <CardElement
-          options={{
-            style: {
-              base: {
-                fontSize: '16px',
-                color: '#1e293b',
-                '::placeholder': { color: '#94a3b8' },
-              },
-              invalid: { color: '#dc2626' },
-            },
-          }}
-        />
+    <form className="stripe-checkout-form" onSubmit={handleSubmit}>
+      <div className="stripe-card-section">
+        <label className="stripe-field-label">
+          <CreditCard size={17} />
+          Card details
+        </label>
+
+        <div className="stripe-input-group">
+          <label>Card Number</label>
+          <div className="stripe-card-input">
+            <CardNumberElement
+              options={{
+                ...elementOptions,
+                showIcon: true,
+                placeholder: '1234 1234 1234 1234',
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="stripe-card-row">
+          <div className="stripe-input-group">
+            <label>Expiry Date</label>
+            <div className="stripe-card-input">
+              <CardExpiryElement options={elementOptions} />
+            </div>
+          </div>
+
+          <div className="stripe-input-group">
+            <label>Security Code (CVC)</label>
+            <div className="stripe-card-input">
+              <CardCvcElement options={elementOptions} />
+            </div>
+          </div>
+        </div>
+
+        <div className="stripe-card-hint">
+          Your card information is securely handled by Stripe.
+        </div>
       </div>
 
       {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg text-sm">
-          ❌ {error}
+        <div className="stripe-payment-error">
+          <strong>Payment error</strong>
+          <p>{error}</p>
         </div>
       )}
 
-      <div className="flex gap-3">
+      <div className="stripe-payment-actions">
         <button
           type="button"
+          className="stripe-cancel-button"
           onClick={onCancel}
           disabled={processing}
-          className="flex-1 px-4 py-2 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
         >
           Cancel
         </button>
+
         <button
           type="submit"
+          className="stripe-pay-button"
           disabled={!stripe || processing}
-          className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
-          {processing ? (
+          {processing ? 'Processing...' : (
             <>
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              Processing...
-            </>
-          ) : (
-            <>
-              <CreditCard className="w-4 h-4" />
-              Pay Rs. {amount || 0}
+              <Lock size={16} />
+              Pay Rs. {Number(amount || 0).toLocaleString('en-LK')}
             </>
           )}
         </button>
@@ -123,64 +189,93 @@ const CheckoutForm = ({ ticketId, amount, onSuccess, onCancel }) => {
   );
 };
 
-const StripePayment = ({ ticketId, amount, onSuccess, onCancel }) => {
-  return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 p-6 max-w-md w-full mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-          <CreditCard className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-        </div>
-        <div>
-          <h3 className="text-lg font-semibold text-gray-800 dark:text-white">
-            Secure Card Payment
-          </h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Powered by Stripe (Test Mode)
-          </p>
-        </div>
+const StripePayment = ({ ticketId, amount, bookingDetails, onSuccess, onCancel }) => (
+  <div className="stripe-payment-panel">
+    <div className="stripe-payment-header">
+      <div className="stripe-payment-icon">
+        <CreditCard size={25} />
       </div>
-
-      <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-        <div className="flex items-center justify-between">
-          <span className="text-gray-600 dark:text-gray-300">Total Fare:</span>
-          <span className="text-xl font-bold text-gray-800 dark:text-white">
-            Rs. {amount || '0.00'}
-          </span>
-        </div>
-      </div>
-
-      {!isKeyConfigured ? (
-        <div className="space-y-4">
-          <div className="p-3 bg-yellow-50 text-yellow-800 border border-yellow-200 rounded-lg text-sm">
-            ⚠️ Stripe publishable key is not configured. Add{' '}
-            <code>REACT_APP_STRIPE_PUBLISHABLE_KEY=pk_test_...</code> to{' '}
-            <code>client/.env</code> to enable card payments.
-          </div>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-          >
-            Close & Release Seat
-          </button>
-        </div>
-      ) : (
-        <Elements stripe={stripePromise}>
-          <CheckoutForm
-            ticketId={ticketId}
-            amount={amount}
-            onSuccess={onSuccess}
-            onCancel={onCancel}
-          />
-        </Elements>
-      )}
-
-      <div className="mt-4 flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-        <Lock className="w-3 h-3" />
-        <span>Your payment is processed securely by Stripe</span>
+      <div>
+        <h3>Secure Card Payment</h3>
+        <p>Powered by Stripe (Test Mode)</p>
       </div>
     </div>
-  );
-};
+
+    {bookingDetails && (
+      <div className="stripe-booking-summary">
+        {bookingDetails.ticketNumber && (
+          <div className="stripe-summary-row">
+            <span>Ticket No</span>
+            <strong>{bookingDetails.ticketNumber}</strong>
+          </div>
+        )}
+        {bookingDetails.passengerName && (
+          <div className="stripe-summary-row">
+            <span>Passenger</span>
+            <strong>{bookingDetails.passengerName}</strong>
+          </div>
+        )}
+        {bookingDetails.busNumber && (
+          <div className="stripe-summary-row">
+            <span>Bus & Seat</span>
+            <strong>
+              {bookingDetails.busNumber} • Seat {bookingDetails.seatNumber || '-'}
+            </strong>
+          </div>
+        )}
+        {bookingDetails.routeName && (
+          <div className="stripe-summary-row">
+            <span>Route</span>
+            <strong>{bookingDetails.routeName}</strong>
+          </div>
+        )}
+        {(bookingDetails.fromStop || bookingDetails.toStop) && (
+          <div className="stripe-summary-row">
+            <span>Journey</span>
+            <strong>
+              {bookingDetails.fromStop || 'Start'} → {bookingDetails.toStop || 'End'}
+            </strong>
+          </div>
+        )}
+        {bookingDetails.travelDate && (
+          <div className="stripe-summary-row">
+            <span>Travel Date</span>
+            <strong>{new Date(bookingDetails.travelDate).toLocaleString()}</strong>
+          </div>
+        )}
+      </div>
+    )}
+
+    <div className="stripe-total-box">
+      <span>Total Fare</span>
+      <strong>
+        Rs. {Number(amount || 0).toLocaleString('en-LK')}
+      </strong>
+    </div>
+
+    {!isKeyConfigured ? (
+      <div className="stripe-key-error">
+        Stripe publishable key is not configured.
+        <button type="button" onClick={onCancel}>
+          Close & Release Seat
+        </button>
+      </div>
+    ) : (
+      <Elements stripe={stripePromise}>
+        <CheckoutForm
+          ticketId={ticketId}
+          amount={amount}
+          onSuccess={onSuccess}
+          onCancel={onCancel}
+        />
+      </Elements>
+    )}
+
+    <div className="stripe-secure-footer">
+      <Lock size={14} />
+      <span>Your payment is processed securely by Stripe.</span>
+    </div>
+  </div>
+);
 
 export default StripePayment;

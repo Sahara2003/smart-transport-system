@@ -10,6 +10,8 @@ import API from '../../services/api';
 const BusManagement = () => {
   const [buses, setBuses] = useState([]);
   const [routes, setRoutes] = useState([]);
+  const [drivers, setDrivers] = useState([]);
+  const [conductors, setConductors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -20,6 +22,13 @@ const BusManagement = () => {
     fetchBuses();
     API.get('/routes')
       .then((res) => setRoutes(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
+    API.get('/users')
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : [];
+        setDrivers(list.filter((u) => u.role === 'driver'));
+        setConductors(list.filter((u) => u.role === 'conductor'));
+      })
       .catch(() => {});
   }, []);
 
@@ -116,6 +125,7 @@ const BusManagement = () => {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Bus</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Plate Number</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Driver</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Conductor</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Capacity</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
@@ -155,6 +165,9 @@ const BusManagement = () => {
                         <span className="text-sm text-gray-600">{bus.driver?.name || 'Unassigned'}</span>
                       </div>
                     </td>
+                    <td className="px-6 py-4 text-sm text-gray-600">
+                      {bus.conductor?.name || 'Unassigned'}
+                    </td>
                     <td className="px-6 py-4">
                       <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(bus.status)}`}>
                         {bus.status}
@@ -193,13 +206,21 @@ const BusManagement = () => {
         <BusModal
           bus={editingBus}
           routes={routes}
+          drivers={drivers}
+          conductors={conductors}
           onClose={() => setShowModal(false)}
           onSave={async (data) => {
             try {
+              const payload = {
+                ...data,
+                route: data.route || null,
+                driver: data.driver || null,
+                conductor: data.conductor || null,
+              };
               if (editingBus) {
-                await API.put(`/buses/${editingBus._id}`, data);
+                await API.put(`/buses/${editingBus._id}`, payload);
               } else {
-                await API.post('/buses', data);
+                await API.post('/buses', payload);
               }
               setShowModal(false);
               fetchBuses();
@@ -214,13 +235,15 @@ const BusManagement = () => {
 };
 
 // Bus Modal Component
-const BusModal = ({ bus, routes = [], onClose, onSave }) => {
+const BusModal = ({ bus, routes = [], drivers = [], conductors = [], onClose, onSave }) => {
   const [formData, setFormData] = useState({
     busNumber: bus?.busNumber || '',
     plateNumber: bus?.plateNumber || '',
     capacity: bus?.capacity || 45,
     status: bus?.status || 'available',
     route: bus?.route?._id || bus?.route || '',
+    driver: bus?.driver?._id || bus?.driver || '',
+    conductor: bus?.conductor?._id || bus?.conductor || '',
   });
 
   const handleSubmit = (e) => {
@@ -305,6 +328,40 @@ const BusModal = ({ bus, routes = [], onClose, onSave }) => {
               {routes.map((r) => (
                 <option key={r._id} value={r._id}>
                   {r.routeNumber} - {r.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Assign Driver
+            </label>
+            <select
+              value={formData.driver}
+              onChange={(e) => setFormData({...formData, driver: e.target.value})}
+              className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Unassigned</option>
+              {drivers.map((d) => (
+                <option key={d._id} value={d._id}>
+                  {d.name} ({d.email})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Assign Conductor
+            </label>
+            <select
+              value={formData.conductor}
+              onChange={(e) => setFormData({...formData, conductor: e.target.value})}
+              className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Unassigned</option>
+              {conductors.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.name} ({c.email})
                 </option>
               ))}
             </select>

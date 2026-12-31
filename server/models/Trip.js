@@ -3,7 +3,9 @@ const mongoose = require('mongoose');
 const TripSchema = new mongoose.Schema({
   bus: { type: mongoose.Schema.Types.ObjectId, ref: 'Bus', required: true },
   driver: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  conductor: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   route: { type: mongoose.Schema.Types.ObjectId, ref: 'Route', required: true },
+  notes: { type: String, default: '' },
   startTime: { type: Date, required: true },
   endTime: { type: Date },
   status: { 

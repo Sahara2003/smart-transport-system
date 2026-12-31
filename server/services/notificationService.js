@@ -110,37 +110,32 @@ class NotificationService {
     };
 
     try {
-      // 1. Socket Notification (Real-time to conductor room + conductors broadcast)
+      // 1. Socket Notification (targeted to this specific conductor to avoid N^2 deliveries via shared rooms)
       if (io) {
         const payload = {
           type: 'NEW_BOOKING',
           ...bookingData,
           conductorId: conductor._id,
+          deliveredAt: new Date(),
+          method: 'socket',
         };
+        let emitter = io.to(`conductor_${conductor._id}`);
         if (conductor.socketId) {
-          this.sendSocketNotification(
-            io,
-            conductor.socketId,
-            'conductor_notification',
-            payload
-          );
+          emitter = emitter.to(conductor.socketId);
         }
-        this.sendSocketNotification(
-          io,
-          `conductor_${conductor._id}`,
-          'conductor_notification',
-          payload
-        );
-        this.sendSocketNotification(
-          io,
-          'conductors',
-          'conductor_notification',
-          payload
-        );
+        emitter.emit('conductor_notification', payload);
+        console.log(`📡 Socket notification sent to conductor_${conductor._id}`);
         results.socket = true;
       }
 
-      // 2. Email Notification
+      // 2. Create persistent In-App Notification first so DB history is immediate
+      results.inApp = await this.createInAppNotification(
+        conductor._id,
+        'NEW_BOOKING',
+        bookingData
+      );
+
+      // 3. Email Notification (non-blocking if SMTP unconfigured)
       if (conductor.email) {
         results.email = await this.sendEmailNotification(
           conductor.email,
@@ -150,20 +145,13 @@ class NotificationService {
         );
       }
 
-      // 3. SMS Notification (if phone number exists)
+      // 4. SMS Notification (if phone number exists)
       if (conductor.phone) {
         results.sms = await this.sendSMSNotification(
           conductor.phone,
-          `🚌 New booking! ${bookingData.passengerName} booked seat ${bookingData.seatNumber} on bus ${bookingData.busNumber}. Ticket: ${bookingData.ticketNumber}`
+          `🚌 New booking! ${bookingData.passengerName} booked seat ${bookingData.seatNumber} on bus ${bookingData.busNumber} (${bookingData.routeName || 'N/A'}). Status: ${bookingData.bookingStatus || 'confirmed'} / ${bookingData.paymentStatus || 'paid'}. Ticket: ${bookingData.ticketNumber}`
         );
       }
-
-      // 4. In-App Notification
-      results.inApp = await this.createInAppNotification(
-        conductor._id,
-        'NEW_BOOKING',
-        bookingData
-      );
 
       return results;
     } catch (error) {

@@ -12,6 +12,7 @@ router.get('/', auth, auth.authorize('admin'), async (req, res) => {
 
     const users = await User.find(filter)
       .select('-password')
+      .populate('assignedBus', 'busNumber plateNumber')
       .sort({ createdAt: -1 });
 
     const ticketStats = await Ticket.aggregate([
@@ -50,6 +51,8 @@ router.get('/', auth, auth.authorize('admin'), async (req, res) => {
         email: u.email,
         phone: u.phone || '',
         role: u.role,
+        status: u.status || 'active',
+        isGuest: Boolean(u.isGuest),
         assignedBus: u.assignedBus || null,
         createdAt: u.createdAt,
         totalTrips: t?.totalTrips || 0,
@@ -119,7 +122,7 @@ router.get('/:id', auth, async (req, res) => {
 // PUT /api/users/:id (Admin only)
 router.put('/:id', auth, auth.authorize('admin'), async (req, res) => {
   try {
-    const { name, email, phone, role, assignedBus } = req.body;
+    const { name, email, phone, role, status, assignedBus } = req.body;
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
 
@@ -127,6 +130,7 @@ router.put('/:id', auth, auth.authorize('admin'), async (req, res) => {
     if (email !== undefined) user.email = String(email).trim().toLowerCase();
     if (phone !== undefined) user.phone = String(phone).trim();
     if (role !== undefined) user.role = role;
+    if (status !== undefined) user.status = status;
     if (assignedBus !== undefined) user.assignedBus = assignedBus || undefined;
 
     await user.save();
@@ -136,6 +140,7 @@ router.put('/:id', auth, auth.authorize('admin'), async (req, res) => {
       email: user.email,
       phone: user.phone,
       role: user.role,
+      status: user.status,
       assignedBus: user.assignedBus,
     });
   } catch (error) {

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import './Ticket.css';
 
-const Ticket = ({ ticket, onUse }) => {
+const Ticket = ({ ticket, onUse, onCancel }) => {
   const [isUsed, setIsUsed] = useState(ticket.status === 'used');
 
   const handleUse = async () => {
@@ -82,6 +82,15 @@ const Ticket = ({ ticket, onUse }) => {
         {ticket.status === 'active' && (
           <button className="use-ticket-btn" onClick={handleUse}>
             ✅ Use Ticket
+          </button>
+        )}
+        {['pending', 'confirmed'].includes(ticket.status) && onCancel && (
+          <button
+            className="use-ticket-btn"
+            style={{ background: '#ef4444' }}
+            onClick={() => onCancel(ticket._id)}
+          >
+            ❌ Cancel Booking
           </button>
         )}
       </div>

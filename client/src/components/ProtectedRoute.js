@@ -1,4 +1,4 @@
-// client/src/components/ProtectedRoute.js
+
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -17,8 +17,16 @@ const ProtectedRoute = ({ children, requiredRole }) => {
     );
   }
 
+  // Redirect to the correct login page
   if (!user) {
-    return <Navigate to="/login" replace />;
+    const loginPath =
+      requiredRole === 'admin'
+        ? '/admin-login'
+        : requiredRole === 'conductor'
+        ? '/conductor-login'
+        : '/login';
+
+    return <Navigate to={loginPath} replace />;
   }
 
   const allowedRoles = Array.isArray(requiredRole)
@@ -27,13 +35,16 @@ const ProtectedRoute = ({ children, requiredRole }) => {
     ? [requiredRole]
     : null;
 
+  // Prevent access to pages belonging to another role
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     if (user.role === 'admin') {
       return <Navigate to="/admin" replace />;
     }
+
     if (user.role === 'conductor') {
       return <Navigate to="/conductor" replace />;
     }
+
     return <Navigate to="/dashboard" replace />;
   }
 

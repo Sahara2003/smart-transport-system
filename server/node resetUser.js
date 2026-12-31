@@ -30,7 +30,7 @@ async function main() {
   await user.save();
 
   console.log(`Updated. Log in with: ${user.email}`);
-  console.log('Password check:', (await user.matchPassword(newPassword)) ? 'OK' : 'FAILED');
+  console.log('Password check:', (await user.comparePassword(newPassword)) ? 'OK' : 'FAILED');
 }
 
 main()

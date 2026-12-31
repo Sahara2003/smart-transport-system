@@ -24,7 +24,10 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [selectedBus, setSelectedBus] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(new Date());
-  const [distanceFilter, setDistanceFilter] = useState(10);
+  const [distanceFilter, setDistanceFilter] = useState(50);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [selectedEtaStopId, setSelectedEtaStopId] = useState('');
+  const [stopEtas, setStopEtas] = useState([]);
   const [showNearbyList, setShowNearbyList] = useState(true);
   const [searchResults, setSearchResults] = useState([]);
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -154,23 +157,32 @@ const Dashboard = () => {
   }, [buses]);
 
   useEffect(() => {
-    if (!userLocation || nearbyBuses.length === 0) {
-      setFilteredNearbyBuses(nearbyBuses);
-      return;
-    }
-
-    const filtered = nearbyBuses.filter(bus => {
+    const filtered = nearbyBuses.filter((bus) => {
+      if (statusFilter !== 'all' && bus.status !== statusFilter) return false;
+      if (!userLocation) return true;
       const location = bus.currentLocation || bus.location;
-      if (!location || !location.lat || !location.lng) return false;
+      if (!location || !location.lat || !location.lng) return distanceFilter >= 50;
       const distance = calculateDistance(
-        userLocation[0], userLocation[1],
-        location.lat, location.lng
+        userLocation[0],
+        userLocation[1],
+        location.lat,
+        location.lng
       );
-      return distance <= distanceFilter;
+      return distanceFilter >= 50 || distance <= distanceFilter;
     });
 
     setFilteredNearbyBuses(filtered);
-  }, [userLocation, nearbyBuses, distanceFilter]);
+  }, [userLocation, nearbyBuses, distanceFilter, statusFilter]);
+
+  useEffect(() => {
+    if (!selectedEtaStopId) {
+      setStopEtas([]);
+      return;
+    }
+    API.get(`/eta/stop/${selectedEtaStopId}`)
+      .then((res) => setStopEtas(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setStopEtas([]));
+  }, [selectedEtaStopId]);
 
   const handleSearchResults = (results) => {
     setSearchResults(results || []);
@@ -407,6 +419,20 @@ const Dashboard = () => {
                 <span className="detail-label">Plate</span>
                 <span className="detail-value">{selectedBus.plateNumber || 'N/A'}</span>
               </div>
+              {selectedBus.route?.fare && (
+                <div className="detail-item">
+                  <span className="detail-label">Fare</span>
+                  <span className="detail-value">Rs. {selectedBus.route.fare}</span>
+                </div>
+              )}
+              {selectedBus.route?.schedule?.[0] && (
+                <div className="detail-item">
+                  <span className="detail-label">Schedule</span>
+                  <span className="detail-value">
+                    {selectedBus.route.schedule[0].firstDeparture} – {selectedBus.route.schedule[0].lastDeparture}
+                  </span>
+                </div>
+              )}
             </div>
             <div className="selected-bus-extra">
               <BusCapacity 
@@ -455,6 +481,44 @@ const Dashboard = () => {
             <button className={`filter-btn ${distanceFilter === 20 ? 'active' : ''}`} onClick={() => setDistanceFilter(20)}>20 km</button>
             <button className={`filter-btn ${distanceFilter === 50 ? 'active' : ''}`} onClick={() => setDistanceFilter(50)}>All</button>
           </div>
+          <span className="filter-label" style={{ marginLeft: 12 }}>🚦 Status:</span>
+          <div className="filter-buttons">
+            {['all', 'on-trip', 'available', 'delayed'].map((st) => (
+              <button
+                key={st}
+                className={`filter-btn ${statusFilter === st ? 'active' : ''}`}
+                onClick={() => setStatusFilter(st)}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Stop Arrival ETA Lookup */}
+        <div className="filter-section" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <span className="filter-label">⏱️ Stop Arrival ETAs:</span>
+          <select
+            value={selectedEtaStopId}
+            onChange={(e) => setSelectedEtaStopId(e.target.value)}
+            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #cbd5e1' }}
+          >
+            <option value="">Select a bus stop...</option>
+            {stops.map((s) => (
+              <option key={s._id} value={s._id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          {stopEtas.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {stopEtas.map((e, idx) => (
+                <span key={idx} style={{ background: '#eff6ff', color: '#1d4ed8', padding: '4px 10px', borderRadius: 12, fontSize: 12, fontWeight: 600 }}>
+                  🚌 {e.busNumber}: {e.etaMinutes} min ({e.etaTime})
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="sheet-content">

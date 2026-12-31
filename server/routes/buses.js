@@ -44,6 +44,7 @@ router.get('/', async (req, res) => {
       .populate('currentStop', 'name location')
       .populate('nextStop', 'name location')
       .populate('driver', 'name email phone')
+      .populate('conductor', 'name email phone')
       .sort({ busNumber: 1 });
 
     res.json(buses);
@@ -63,7 +64,8 @@ router.get('/:id', async (req, res) => {
       })
       .populate('currentStop', 'name location')
       .populate('nextStop', 'name location')
-      .populate('driver', 'name email phone');
+      .populate('driver', 'name email phone')
+      .populate('conductor', 'name email phone');
 
     if (!bus) {
       return res.status(404).json({ message: 'Bus not found' });
@@ -84,6 +86,7 @@ router.post('/', auth, auth.authorize('admin'), async (req, res) => {
       status,
       route,
       driver,
+      conductor,
       currentLocation,
     } = req.body;
 
@@ -105,6 +108,7 @@ router.post('/', auth, auth.authorize('admin'), async (req, res) => {
       status: status || 'available',
       route: route || undefined,
       driver: driver || undefined,
+      conductor: conductor || undefined,
       currentLocation: currentLocation || {
         lat: 6.9344,
         lng: 79.8427,
@@ -114,7 +118,10 @@ router.post('/', auth, auth.authorize('admin'), async (req, res) => {
 
     await ensureSeatsForBus(bus._id, bus.capacity);
 
-    const populated = await Bus.findById(bus._id).populate('route');
+    const populated = await Bus.findById(bus._id)
+      .populate('route')
+      .populate('driver', 'name email phone')
+      .populate('conductor', 'name email phone');
     res.status(201).json(populated);
   } catch (error) {
     console.error('Create bus error:', error);
@@ -141,6 +148,7 @@ router.put(
         'status',
         'route',
         'driver',
+        'conductor',
         'currentStop',
         'nextStop',
         'speed',
@@ -157,7 +165,9 @@ router.put(
       const populated = await Bus.findById(bus._id)
         .populate('route')
         .populate('currentStop', 'name location')
-        .populate('nextStop', 'name location');
+        .populate('nextStop', 'name location')
+        .populate('driver', 'name email phone')
+        .populate('conductor', 'name email phone');
 
       res.json(populated);
     } catch (error) {

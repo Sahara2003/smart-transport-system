@@ -255,6 +255,18 @@ const RoutePlanner = () => {
 
                   {selectedRoute?._id === route._id && stopsBetween.length > 0 && (
                     <div className="route-stops">
+                      {route.schedule && route.schedule.length > 0 && (
+                        <div style={{ marginBottom: 14, padding: 12, background: '#f8fafc', borderRadius: 8, fontSize: 13 }}>
+                          <div style={{ fontWeight: 600, marginBottom: 6 }}>🕒 Bus Schedule & Departure Times:</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                            {route.schedule.map((sch, i) => (
+                              <span key={i} style={{ background: '#e2e8f0', padding: '4px 8px', borderRadius: 6, textTransform: 'capitalize' }}>
+                                {sch.day}: {sch.firstDeparture} – {sch.lastDeparture} (Every {sch.frequency} min)
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       <div className="stops-label">🛑 Stops along the way:</div>
                       <div className="stops-list">
                         {stopsBetween.map((stop, index) => {

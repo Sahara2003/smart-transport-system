@@ -28,6 +28,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import Profile from './pages/Profile';
 import Contact from './pages/Contact';
 import FAQ from './pages/FAQ';
+import AdminLogin from './pages/AdminLogin';
 
 // Admin nested suite
 import AdminLayout from './pages/admin/AdminLayout';
@@ -37,6 +38,10 @@ import PassengerManagement from './pages/admin/PassengerManagement';
 import Monitoring from './pages/admin/Monitoring';
 import Payments from './pages/admin/Payments';
 import FeedbackManagement from './pages/admin/FeedbackManagement';
+import RouteManagement from './pages/admin/RouteManagement';
+import TripManagement from './pages/admin/TripManagement';
+import StaffManagement from './pages/admin/StaffManagement';
+import BookingManagement from './pages/admin/BookingManagement';
 
 function AppShell() {
   const location = useLocation();
@@ -44,16 +49,18 @@ function AppShell() {
     location.pathname.startsWith('/admin') ||
     location.pathname.startsWith('/conductor') ||
     location.pathname === '/login' ||
-    location.pathname === '/register';
+    location.pathname === '/register' ||
+    location.pathname === '/admin-login';
 
   return (
     <div className="app-container">
       {!isStandaloneLayout && <Navbar />}
       <Routes>
         {/* Public Auth Routes */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/conductor-login" element={<ConductorLogin />} />
+       <Route path="/login" element={<Login />} />
+<Route path="/register" element={<Register />} />
+<Route path="/conductor-login" element={<ConductorLogin />} />
+<Route path="/admin-login" element={<AdminLogin />} />
 
         {/* Passenger & Shared Protected Routes */}
         <Route
@@ -135,10 +142,15 @@ function AppShell() {
           <Route index element={<Overview />} />
           <Route path="overview" element={<AdminDashboard />} />
           <Route path="buses/*" element={<BusManagement />} />
+          <Route path="routes/*" element={<RouteManagement />} />
+          <Route path="trips/*" element={<TripManagement />} />
+          <Route path="staff/*" element={<StaffManagement />} />
           <Route path="passengers/*" element={<PassengerManagement />} />
+          <Route path="bookings/*" element={<BookingManagement />} />
           <Route path="monitoring/*" element={<Monitoring />} />
           <Route path="payments/*" element={<Payments />} />
           <Route path="feedback/*" element={<FeedbackManagement />} />
+          <Route path="profile" element={<Profile />} />
         </Route>
 
         {/* Fallbacks */}

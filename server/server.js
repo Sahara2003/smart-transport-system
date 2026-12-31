@@ -2,8 +2,9 @@ const express = require('express');
 const http = require('http');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const path = require('path');
 const { Server } = require('socket.io');
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const initSentry = require('./config/sentry');
 const performanceMiddleware = require('./middleware/performance');
@@ -19,6 +20,14 @@ const server = http.createServer(app);
 const allowedOrigins = [
   'http://localhost:3000',
   'http://127.0.0.1:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:3001',
+  'http://localhost:3003',
+  'http://127.0.0.1:3003',
+  'http://localhost:3005',
+  'http://127.0.0.1:3005',
+  'http://localhost:3006',
+'http://127.0.0.1:3006',
   process.env.CLIENT_ORIGIN,
   process.env.CLIENT_URL,
 ].filter(Boolean);

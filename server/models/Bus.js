@@ -13,6 +13,7 @@ const BusSchema = new mongoose.Schema({
     default: 'available'
   },
   driver: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  conductor: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   route: { type: mongoose.Schema.Types.ObjectId, ref: 'Route' },
   currentStop: { type: mongoose.Schema.Types.ObjectId, ref: 'BusStop' },
   nextStop: { type: mongoose.Schema.Types.ObjectId, ref: 'BusStop' },

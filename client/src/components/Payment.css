@@ -376,3 +376,313 @@
   border-radius: 8px;
   cursor: pointer;
 }
+/* =====================================
+   STRIPE PAYMENT CARD - NEW DESIGN
+===================================== */
+
+.stripe-payment-panel {
+  width: 100%;
+  max-width: 460px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 28px;
+  background: #ffffff !important;
+  color: #172033 !important;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.3);
+  font-family: Arial, sans-serif;
+}
+
+.stripe-payment-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.stripe-payment-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #dbeafe;
+  color: #1d4ed8;
+  border-radius: 12px;
+}
+
+.stripe-payment-header h3 {
+  margin: 0 0 5px;
+  color: #172033 !important;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.stripe-payment-header p {
+  margin: 0;
+  color: #64748b !important;
+  font-size: 13px;
+}
+
+.stripe-total-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 17px;
+  margin-bottom: 22px;
+  background: #eff6ff !important;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+}
+
+.stripe-total-box span {
+  color: #475569 !important;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.stripe-total-box strong {
+  color: #1d4ed8 !important;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.stripe-checkout-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.stripe-card-section {
+  padding: 18px;
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1;
+  border-radius: 13px;
+}
+
+.stripe-field-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 13px;
+  color: #172033 !important;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.stripe-card-input {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 15px 13px;
+  background: #ffffff !important;
+  border: 1.5px solid #94a3b8;
+  border-radius: 9px;
+  box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.stripe-card-input:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.stripe-card-hint {
+  margin-top: 12px;
+  color: #64748b !important;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.stripe-payment-error {
+  padding: 12px 14px;
+  color: #991b1b !important;
+  background: #fef2f2 !important;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.stripe-payment-error p {
+  margin: 5px 0 0;
+  color: #991b1b !important;
+}
+
+.stripe-payment-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.stripe-cancel-button,
+.stripe-pay-button {
+  min-height: 48px;
+  padding: 12px 15px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.stripe-cancel-button {
+  flex: 1;
+  color: #334155 !important;
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1;
+}
+
+.stripe-cancel-button:hover:not(:disabled) {
+  background: #e2e8f0 !important;
+}
+
+.stripe-pay-button {
+  flex: 1.7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #ffffff !important;
+  background: #2563eb !important;
+  border: none;
+}
+
+.stripe-pay-button:hover:not(:disabled) {
+  background: #1d4ed8 !important;
+  transform: translateY(-1px);
+}
+
+.stripe-pay-button:disabled,
+.stripe-cancel-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.stripe-secure-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 20px;
+  color: #64748b !important;
+  font-size: 12px;
+  text-align: center;
+}
+
+.stripe-key-error {
+  padding: 15px;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.stripe-key-error button {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 11px;
+  color: #ffffff;
+  background: #2563eb;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .stripe-payment-panel {
+    padding: 20px 16px;
+    max-width: 100%;
+  }
+
+  .stripe-payment-actions {
+    flex-direction: column;
+  }
+
+  .stripe-total-box strong {
+    font-size: 19px;
+  }
+}
+
+/* Separate Stripe card entry fields */
+
+.stripe-input-group {
+  min-width: 0;
+  margin-top: 14px;
+}
+
+.stripe-input-group > label {
+  display: block;
+  margin-bottom: 7px;
+  color: #334155 !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.stripe-card-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.stripe-card-input {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 14px 12px;
+  background: #ffffff !important;
+  border: 1.5px solid #94a3b8;
+  border-radius: 9px;
+  box-sizing: border-box;
+}
+
+.stripe-card-input:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.stripe-card-input .StripeElement {
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 22px;
+}
+
+.stripe-booking-summary {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+}
+
+.stripe-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.stripe-summary-row span {
+  color: #64748b !important;
+  font-weight: 600;
+}
+
+.stripe-summary-row strong {
+  color: #0f172a !important;
+  font-weight: 700;
+  text-align: right;
+}
+
+@media (max-width: 380px) {
+  .stripe-card-row {
+    grid-template-columns: 1fr;
+  }
+}

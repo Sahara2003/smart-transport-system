@@ -32,7 +32,7 @@ async function testRegister() {
     console.log('Role:', user.role);
 
     // Verify password
-    const isMatch = await user.matchPassword('password123');
+    const isMatch = await user.comparePassword('password123');
     console.log('Password match:', isMatch);
 
     process.exit(0);

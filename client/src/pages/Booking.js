@@ -16,6 +16,9 @@ const Booking = () => {
   const [selectedRoute, setSelectedRoute] = useState(null);
   const [fromStopId, setFromStopId] = useState('');
   const [toStopId, setToStopId] = useState('');
+  const [travelDate, setTravelDate] = useState(
+    () => new Date().toISOString().split('T')[0]
+  );
   const [selectedBus, setSelectedBus] = useState(null);
   const [seats, setSeats] = useState([]);
   const [selectedSeat, setSelectedSeat] = useState(null);
@@ -24,6 +27,7 @@ const Booking = () => {
   const [showPayment, setShowPayment] = useState(false);
   const [ticket, setTicket] = useState(null);
   const [myTickets, setMyTickets] = useState([]);
+  const [myPayments, setMyPayments] = useState([]);
   const [notification, setNotification] = useState(null);
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [availableBuses, setAvailableBuses] = useState([]);
@@ -34,34 +38,38 @@ const Booking = () => {
   useEffect(() => {
     fetchInitialData();
     fetchMyTickets();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    if (socket) {
-      socket.on('passenger_notification', (data) => {
-        if (data.type === 'BOOKING_CONFIRMED') {
-          setNotification({
-            type: 'success',
-            message: `✅ Booking confirmed! Ticket: ${data.ticketNumber}`,
-            ticket: data,
-          });
-          setShowTicketModal(true);
-          fetchMyTickets();
-        }
-      });
+  useEffect(() => {
+    if (!socket) return;
 
-      socket.on('seat_availability_updated', (data) => {
-        if (selectedBus && String(data.busId) === String(selectedBus._id)) {
-          fetchSeats(selectedBus._id);
-        }
-      });
-    }
-
-    return () => {
-      if (socket) {
-        socket.off('passenger_notification');
-        socket.off('seat_availability_updated');
+    const handlePassengerNotif = (data) => {
+      if (data.type === 'BOOKING_CONFIRMED') {
+        setNotification({
+          type: 'success',
+          message: `✅ Booking confirmed! Ticket: ${data.ticketNumber}`,
+          ticket: data,
+        });
+        setShowTicketModal(true);
+        fetchMyTickets();
       }
     };
-  }, [socket, selectedBus]);
+
+    const handleSeatUpdate = (data) => {
+      if (selectedBus?._id && String(data.busId) === String(selectedBus._id)) {
+        fetchSeats(selectedBus._id);
+      }
+    };
+
+    socket.on('passenger_notification', handlePassengerNotif);
+    socket.on('seat_availability_updated', handleSeatUpdate);
+
+    return () => {
+      socket.off('passenger_notification', handlePassengerNotif);
+      socket.off('seat_availability_updated', handleSeatUpdate);
+    };
+  }, [socket, selectedBus?._id]);
 
   const fetchInitialData = async () => {
     try {
@@ -90,10 +98,24 @@ const Booking = () => {
 
   const fetchMyTickets = async () => {
     try {
-      const res = await API.get('/tickets/my');
-      setMyTickets(Array.isArray(res.data) ? res.data : []);
+      const [ticketsRes, paymentsRes] = await Promise.all([
+        API.get('/tickets/my'),
+        API.get('/payments'),
+      ]);
+      setMyTickets(Array.isArray(ticketsRes.data) ? ticketsRes.data : []);
+      setMyPayments(paymentsRes.data?.transactions || []);
     } catch (err) {
       console.error('Error loading my tickets:', err);
+    }
+  };
+
+  const handleCancelTicket = async (ticketId) => {
+    try {
+      await API.put(`/tickets/${ticketId}/cancel`);
+      fetchMyTickets();
+      if (selectedBus) fetchSeats(selectedBus._id);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not cancel booking');
     }
   };
 
@@ -208,7 +230,7 @@ const Booking = () => {
         fromStopId,
         toStopId,
         seatNumber: selectedSeat,
-        travelDate: new Date(),
+        travelDate: travelDate ? new Date(travelDate) : new Date(),
         passengerPhone: user?.phone || '0770000000',
       });
 
@@ -468,6 +490,18 @@ const Booking = () => {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 13, marginBottom: 6 }}>
+                  Travel Date
+                </label>
+                <input
+                  type="date"
+                  value={travelDate}
+                  min={new Date().toISOString().split('T')[0]}
+                  onChange={(e) => setTravelDate(e.target.value)}
+                  style={{ width: '100%', padding: 10, borderRadius: 8, border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 13, marginBottom: 6 }}>
                   Bus
                 </label>
                 <select
@@ -628,9 +662,40 @@ const Booking = () => {
           <div className="step-section" style={{ marginTop: 32 }}>
             <h3>🎟️ My Tickets ({myTickets.length})</h3>
             <div style={{ display: 'grid', gap: 16 }}>
-              {myTickets.slice(0, 5).map((t) => (
-                <Ticket key={t._id} ticket={t} />
+              {myTickets.slice(0, 10).map((t) => (
+                <Ticket key={t._id} ticket={t} onCancel={handleCancelTicket} />
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* Payment History */}
+        {myPayments.length > 0 && (
+          <div className="step-section" style={{ marginTop: 24 }}>
+            <h3>💳 Payment History ({myPayments.length})</h3>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', textAlign: 'left' }}>
+                    <th style={{ padding: 8 }}>Ticket</th>
+                    <th style={{ padding: 8 }}>Amount</th>
+                    <th style={{ padding: 8 }}>Method</th>
+                    <th style={{ padding: 8 }}>Status</th>
+                    <th style={{ padding: 8 }}>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {myPayments.slice(0, 10).map((p) => (
+                    <tr key={p._id} style={{ borderTop: '1px solid #e2e8f0' }}>
+                      <td style={{ padding: 8 }}>{p.ticket?.ticketNumber || p._id.slice(-8)}</td>
+                      <td style={{ padding: 8 }}>Rs. {p.amount}</td>
+                      <td style={{ padding: 8, textTransform: 'capitalize' }}>{p.method}</td>
+                      <td style={{ padding: 8, textTransform: 'capitalize' }}>{p.status}</td>
+                      <td style={{ padding: 8 }}>{new Date(p.createdAt).toLocaleDateString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
@@ -641,6 +706,29 @@ const Booking = () => {
         <Payment
           ticketId={booking.ticket._id}
           amount={booking.ticket.fare || calculateFare()}
+          bookingDetails={{
+            ticketNumber: booking.ticket.ticketNumber,
+            passengerName: booking.ticket.passengerName || user?.name,
+            busNumber: selectedBus?.busNumber || booking.ticket.bus?.busNumber,
+            routeName: selectedRoute
+              ? `${selectedRoute.routeNumber} - ${selectedRoute.name}`
+              : booking.ticket.route?.name,
+            fromStop:
+              booking.ticket.fromStop?.name ||
+              selectedRoute?.stops?.find(
+                (s) => String(s.stop?._id || s.stop) === String(fromStopId)
+              )?.stop?.name ||
+              '',
+            toStop:
+              booking.ticket.toStop?.name ||
+              selectedRoute?.stops?.find(
+                (s) => String(s.stop?._id || s.stop) === String(toStopId)
+              )?.stop?.name ||
+              '',
+            seatNumber: booking.ticket.seatNumber || selectedSeat,
+            travelDate: booking.ticket.travelDate || travelDate,
+            status: booking.ticket.status || 'pending',
+          }}
           onSuccess={handlePaymentSuccess}
           onCancel={handlePaymentCancel}
         />

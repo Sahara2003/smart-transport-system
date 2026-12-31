@@ -17,11 +17,14 @@ export const AuthProvider = ({ children }) => {
     }
     API.get('/auth/me')
       .then((res) => setUser(res.data))
-      .catch(() => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        setToken(null);
-        setUser(null);
+      .catch((err) => {
+        const status = err?.response?.status;
+        if (status === 401 || status === 403 || status === 404) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          setToken(null);
+          setUser(null);
+        }
       })
       .finally(() => setLoading(false));
   }, []);
